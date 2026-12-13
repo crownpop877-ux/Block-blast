@@ -1,0 +1,3091 @@
+<!DOCTYPE html>
+<html lang="tr" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Block Blast Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800&family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Genel Sıfırlama ve Temel Değişkenler */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        :root {
+            --bg-top: #070b19;
+            --bg-bottom: #020308;
+            --panel-bg: rgba(16, 23, 42, 0.72);
+            --panel-border: rgba(255, 255, 255, 0.09);
+            --text-primary: #ffffff;
+            --text-secondary: #94a3b8;
+            --accent-gold: #fbbf24;
+            --accent-cyan: #38bdf8;
+            --accent-emerald: #10b981;
+            --font-main: 'Fredoka', 'Cairo', sans-serif;
+        }
+
+        html[dir="rtl"] {
+            --font-main: 'Cairo', 'Fredoka', sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: var(--font-main);
+            background: radial-gradient(circle at 50% 15%, var(--bg-top), var(--bg-bottom));
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background 0.7s ease;
+        }
+
+        /* Tam Ekran Atmosfer Canvas (Yıldızlar & Kar Taneleri) */
+        #bg-atmosphere-canvas {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Ana Uygulama Kabuğu */
+        #app-shell {
+            position: relative;
+            width: 100%;
+            max-width: 460px;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            z-index: 1;
+        }
+
+        /* Ekran Geçişleri */
+        .screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 16px 18px 20px;
+            opacity: 0;
+            pointer-events: none;
+            transform: scale(0.98);
+            transition: opacity 0.28s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: auto;
+            transform: scale(1);
+        }
+
+        /* ==========================================
+           SADE VE ŞIK ANA MENÜ EKRANI
+           ========================================== */
+        .menu-content-area {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            position: relative;
+        }
+
+        .tab-pane {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+            animation: fadeSlideUp 0.25s ease forwards;
+        }
+
+        .tab-pane.active {
+            display: flex;
+        }
+
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* SEKME 1: OYNA */
+        .hero-section {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            gap: 6px;
+        }
+
+        .logo-blocks {
+            display: grid;
+            grid-template-columns: repeat(3, 24px);
+            gap: 5px;
+            margin-bottom: 14px;
+            padding: 12px;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 22px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(56, 189, 248, 0.14);
+            animation: logoFloat 3.8s ease-in-out infinite;
+        }
+
+        @keyframes logoFloat {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-6px); }
+        }
+
+        .mini-cube {
+            width: 24px;
+            height: 24px;
+            border-radius: 6px;
+            box-shadow: inset 0 2px 3px rgba(255, 255, 255, 0.5), 0 0 8px rgba(56, 189, 248, 0.35);
+        }
+
+        .game-title {
+            font-size: 2.65rem;
+            font-weight: 800;
+            letter-spacing: 1px;
+            line-height: 1.05;
+            background: linear-gradient(180deg, #ffffff 15%, #93c5fd 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 4px 16px rgba(56, 189, 248, 0.25));
+        }
+
+        .game-subtitle {
+            font-size: 0.92rem;
+            color: var(--text-secondary);
+            margin-bottom: 20px;
+        }
+
+        .record-showcase {
+            display: inline-flex;
+            align-items: center;
+            gap: 12px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(251, 191, 36, 0.28);
+            padding: 10px 22px;
+            border-radius: 20px;
+            margin-bottom: 26px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .record-showcase-text {
+            text-align: start;
+        }
+
+        .record-showcase-text span {
+            display: block;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            letter-spacing: 0.5px;
+        }
+
+        .record-showcase-text strong {
+            font-size: 1.55rem;
+            color: var(--accent-gold);
+            font-weight: 700;
+        }
+
+        .primary-play-btn {
+            width: 100%;
+            max-width: 270px;
+            padding: 17px 28px;
+            border: none;
+            border-radius: 22px;
+            font-family: var(--font-main);
+            font-size: 1.4rem;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+            background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+            box-shadow: 0 6px 0 #047857, 0 14px 30px rgba(16, 185, 129, 0.38);
+            transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+        }
+
+        .primary-play-btn:hover { filter: brightness(1.06); }
+        .primary-play-btn:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 #047857, 0 6px 14px rgba(16, 185, 129, 0.3);
+        }
+
+        /* Çalan Müzik Göstergesi */
+        .now-playing-pill {
+            margin-top: 22px;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.8rem;
+            color: #cbd5e1;
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            padding: 6px 14px;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.2s ease;
+        }
+        .now-playing-pill:hover {
+            background: rgba(255, 255, 255, 0.11);
+        }
+
+        /* SEKME BAŞLIKLARI */
+        .section-header {
+            padding-top: 8px;
+            margin-bottom: 16px;
+        }
+        .section-header h2 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        .section-header p {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        /* SEKME 2: TEMALAR */
+        .themes-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+        }
+
+        .theme-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 15px 16px;
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 2px solid var(--panel-border);
+            border-radius: 20px;
+            cursor: pointer;
+            transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+        }
+
+        .theme-card.selected {
+            border-color: var(--accent-cyan);
+            background: rgba(56, 189, 248, 0.14);
+            box-shadow: 0 0 20px rgba(56, 189, 248, 0.15);
+        }
+
+        .theme-info {
+            padding-inline-end: 10px;
+        }
+
+        .theme-info h3 {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 3px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .theme-info span {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            line-height: 1.3;
+            display: block;
+        }
+
+        .theme-swatches {
+            display: flex;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .swatch-dot {
+            width: 20px;
+            height: 20px;
+            border-radius: 6px;
+            box-shadow: inset 0 2px 2px rgba(255, 255, 255, 0.45);
+        }
+
+        /* SEKME 3: SKORLAR & İSTATİSTİK */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 14px;
+        }
+
+        .stat-tile {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 16px 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .stat-tile-icon {
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.15rem;
+            background: rgba(255, 255, 255, 0.06);
+        }
+
+        .stat-tile strong {
+            font-size: 1.6rem;
+            font-weight: 700;
+        }
+
+        .stat-tile span {
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+        }
+
+        .achievement-card {
+            background: linear-gradient(135deg, rgba(251, 191, 36, 0.14), rgba(245, 158, 11, 0.04));
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(251, 191, 36, 0.25);
+            border-radius: 20px;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        /* SEKME 4: AYARLAR */
+        .settings-scroll {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            overflow-y: auto;
+            padding-bottom: 8px;
+        }
+
+        .setting-group {
+            background: var(--panel-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            padding: 15px 16px;
+        }
+
+        .setting-row-top {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .setting-row-inline {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            font-weight: 600;
+            font-size: 0.95rem;
+        }
+
+        .volume-val-tag {
+            color: var(--accent-cyan);
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 7px;
+            border-radius: 999px;
+            background: #263554;
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 21px;
+            height: 21px;
+            border-radius: 50%;
+            background: linear-gradient(180deg, #67e8f9, #06b6d4);
+            border: 2px solid #ffffff;
+            box-shadow: 0 2px 8px rgba(6, 182, 212, 0.45);
+            cursor: pointer;
+        }
+
+        .toggle-switch {
+            position: relative;
+            width: 48px;
+            height: 26px;
+            background: #283655;
+            border-radius: 999px;
+            cursor: pointer;
+            transition: background 0.25s ease;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .toggle-switch.on {
+            background: var(--accent-emerald);
+        }
+
+        .toggle-knob {
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #ffffff;
+            transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .toggle-switch.on .toggle-knob {
+            transform: translateX(22px);
+        }
+
+        .lang-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            margin-top: 8px;
+        }
+
+        .lang-btn {
+            padding: 10px 12px;
+            border-radius: 14px;
+            border: 1.5px solid rgba(255, 255, 255, 0.08);
+            background: rgba(255, 255, 255, 0.03);
+            color: #e2e8f0;
+            font-family: var(--font-main);
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            transition: all 0.15s ease;
+        }
+
+        .lang-btn.active {
+            border-color: var(--accent-cyan);
+            background: rgba(56, 189, 248, 0.18);
+            color: #ffffff;
+        }
+
+        .track-selector-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            font-size: 0.84rem;
+            color: var(--text-secondary);
+        }
+
+        .mini-next-btn {
+            padding: 6px 12px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(255, 255, 255, 0.07);
+            color: #fff;
+            font-family: var(--font-main);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        .mini-next-btn:active { transform: scale(0.95); }
+
+        /* Alt Sekme Gezinme Çubuğu */
+        .bottom-nav {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(14px);
+            padding: 6px;
+            border-radius: 22px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+            margin-top: 10px;
+        }
+
+        .nav-tab-btn {
+            border: none;
+            background: transparent;
+            color: var(--text-secondary);
+            font-family: var(--font-main);
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 8px 4px;
+            border-radius: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .nav-tab-btn.active {
+            background: rgba(56, 189, 248, 0.16);
+            color: #ffffff;
+        }
+
+        .nav-tab-btn.active svg {
+            stroke: var(--accent-cyan);
+        }
+
+        /* ==========================================
+           OYUN EKRANI
+           ========================================== */
+        #game-screen {
+            touch-action: none;
+        }
+
+        .game-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 8px 10px;
+            background: var(--panel-bg);
+            border: 1px solid var(--panel-border);
+            border-radius: 20px;
+            backdrop-filter: blur(12px);
+        }
+
+        .icon-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 13px;
+            border: 1px solid var(--panel-border);
+            background: rgba(255, 255, 255, 0.05);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: transform 0.1s ease, background 0.2s ease;
+        }
+        .icon-btn:active { transform: scale(0.92); }
+
+        .score-pill {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(7, 11, 22, 0.55);
+            padding: 6px 14px;
+            border-radius: 14px;
+        }
+
+        .score-pill-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .score-pill-label {
+            font-size: 0.66rem;
+            text-transform: uppercase;
+            color: var(--text-secondary);
+            line-height: 1;
+        }
+
+        .score-pill-val {
+            font-size: 1.25rem;
+            font-weight: 700;
+            line-height: 1.2;
+        }
+
+        .score-pill-val.gold { color: var(--accent-gold); }
+
+        #streak-bar-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            height: 26px;
+            margin-top: 4px;
+        }
+
+        #streak-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 2px 14px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.22), rgba(239, 68, 68, 0.25));
+            border: 1px solid rgba(251, 191, 36, 0.45);
+            color: #fde68a;
+            font-size: 0.84rem;
+            font-weight: 600;
+            opacity: 0;
+            transform: scale(0.85);
+            transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        #streak-badge.active {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        #canvas-container {
+            position: relative;
+            flex: 1;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 0;
+        }
+
+        canvas#game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            border-radius: 16px;
+            touch-action: none;
+        }
+
+        /* ==========================================
+           DURAKLATMA VE OYUN SONU MODALLARI
+           ========================================== */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(4, 7, 15, 0.84);
+            backdrop-filter: blur(12px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .modal-overlay.visible {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 360px;
+            background: linear-gradient(165deg, #1a243d 0%, #0e1424 100%);
+            border: 1.5px solid rgba(255, 255, 255, 0.14);
+            border-radius: 28px;
+            padding: 24px 22px;
+            text-align: center;
+            box-shadow: 0 25px 60px rgba(0, 0, 0, 0.75);
+            transform: translateY(16px) scale(0.95);
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .modal-overlay.visible .modal-card {
+            transform: translateY(0) scale(1);
+        }
+
+        .modal-btn-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 18px;
+        }
+
+        .btn-action {
+            width: 100%;
+            padding: 14px 20px;
+            border: none;
+            border-radius: 16px;
+            font-family: var(--font-main);
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ffffff;
+            cursor: pointer;
+            transition: transform 0.1s ease;
+        }
+        .btn-action:active { transform: scale(0.97); }
+
+        .btn-green {
+            background: linear-gradient(180deg, #34d399 0%, #059669 100%);
+            box-shadow: 0 4px 0 #047857;
+        }
+
+        .btn-blue {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            box-shadow: 0 4px 0 #0369a1;
+        }
+
+        .btn-slate {
+            background: rgba(255, 255, 255, 0.09);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+        }
+
+        .gameover-scores {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 18px 0;
+        }
+
+        .go-box {
+            background: rgba(8, 12, 24, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 18px;
+            padding: 14px 10px;
+        }
+        .go-box span {
+            display: block;
+            font-size: 0.78rem;
+            color: var(--text-secondary);
+            margin-bottom: 4px;
+        }
+        .go-box strong {
+            font-size: 1.7rem;
+            font-weight: 700;
+        }
+        .go-box.gold strong { color: var(--accent-gold); }
+
+        .new-record-badge {
+            display: none;
+            background: linear-gradient(90deg, #f59e0b, #ef4444);
+            color: #fff;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 4px 14px;
+            border-radius: 999px;
+            margin: 8px auto 0;
+            width: fit-content;
+        }
+        .new-record-badge.show { display: inline-block; }
+    </style>
+</head>
+<body>
+
+    <!-- Derin Uzay Yıldızları ve Kış Kar Taneleri için Arka Plan Canvas -->
+    <canvas id="bg-atmosphere-canvas"></canvas>
+
+    <div id="app-shell">
+
+        <!-- ==========================================
+             1. SADELEŞTİRİLMİŞ ANA MENÜ EKRANI
+             ========================================== -->
+        <section id="menu-screen" class="screen active">
+            <div class="menu-content-area">
+
+                <!-- SEKME 1: OYNA -->
+                <div id="tab-home" class="tab-pane active">
+                    <div class="hero-section">
+                        <div class="logo-blocks">
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#67e8f9,#06b6d4)"></div>
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#fdba74,#f97316)"></div>
+                            <div class="mini-cube" style="opacity:0"></div>
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#d8b4fe,#a855f7)"></div>
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#6ee7b7,#10b981)"></div>
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#fef08a,#eab308)"></div>
+                            <div class="mini-cube" style="opacity:0"></div>
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#fda4af,#f43f5e)"></div>
+                            <div class="mini-cube" style="background:linear-gradient(135deg,#93c5fd,#3b82f6)"></div>
+                        </div>
+
+                        <h1 class="game-title">BLOCK BLAST</h1>
+                        <p class="game-subtitle" data-i18n="subtitle">Zihnini dinlendir, blokları birleştir!</p>
+
+                        <div class="record-showcase">
+                            <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
+                                <path d="M7 4H17V10C17 12.7614 14.7614 15 12 15C9.23858 15 7 12.7614 7 10V4Z" fill="#FBBF24"/>
+                                <path d="M7 6H4C4 9 5.5 10.5 7 10.5M17 6H20C20 9 18.5 10.5 17 10.5" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
+                                <path d="M12 15V19M8 19H16" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round"/>
+                            </svg>
+                            <div class="record-showcase-text">
+                                <span data-i18n="bestScore">En Yüksek Skor</span>
+                                <strong id="menu-best-score">0</strong>
+                            </div>
+                        </div>
+
+                        <button class="primary-play-btn" id="start-game-btn">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
+                                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+                            </svg>
+                            <span data-i18n="play">OYNA</span>
+                        </button>
+
+                        <!-- Çalan Parçayı Gösteren ve Dokununca Yumuşak Geçişle Sonraki Parçaya Geçen Hap -->
+                        <div class="now-playing-pill" id="now-playing-pill">
+                            <span>🎵</span>
+                            <span id="now-playing-label">Gece Esintisi</span>
+                            <span style="opacity:0.55; font-size:0.75rem;">⏭</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SEKME 2: TEMALAR -->
+                <div id="tab-themes" class="tab-pane">
+                    <div class="section-header">
+                        <h2 data-i18n="themesTitle">Görünüm & Temalar</h2>
+                        <p data-i18n="themesDesc">Gece uzayı, donuk kış veya altın atmosferini seç.</p>
+                    </div>
+                    <div class="themes-list" id="themes-container"></div>
+                </div>
+
+                <!-- SEKME 3: SKORLAR & İSTATİSTİKLER -->
+                <div id="tab-stats" class="tab-pane">
+                    <div class="section-header">
+                        <h2 data-i18n="statsTitle">Skorlar & İstatistik</h2>
+                        <p data-i18n="statsDesc">Tüm oyun performansın burada saklanır.</p>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-tile">
+                            <div class="stat-tile-icon">🏆</div>
+                            <strong id="stat-best-score">0</strong>
+                            <span data-i18n="bestScore">En Yüksek Skor</span>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-tile-icon">🎮</div>
+                            <strong id="stat-games-played">0</strong>
+                            <span data-i18n="gamesPlayed">Oynanan Oyun</span>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-tile-icon">⚡</div>
+                            <strong id="stat-lines-cleared">0</strong>
+                            <span data-i18n="linesCleared">Temizlenen Hat</span>
+                        </div>
+                        <div class="stat-tile">
+                            <div class="stat-tile-icon">🔥</div>
+                            <strong id="stat-max-combo">0</strong>
+                            <span data-i18n="maxCombo">En Yüksek Kombo</span>
+                        </div>
+                    </div>
+                    <div class="achievement-card">
+                        <div style="font-size:1.9rem;">🌟</div>
+                        <div>
+                            <h4 style="font-size:0.98rem; margin-bottom:2px;" data-i18n="masterRankTitle">Blok Ustası Seviyesi</h4>
+                            <p style="font-size:0.8rem; color:var(--text-secondary);" id="rank-desc-text"></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SEKME 4: AYARLAR -->
+                <div id="tab-settings" class="tab-pane">
+                    <div class="section-header">
+                        <h2 data-i18n="settingsTitle">Ayarlar</h2>
+                        <p data-i18n="settingsDesc">Ses, müzik ve dil tercihlerini düzenle.</p>
+                    </div>
+                    <div class="settings-scroll">
+                        <div class="setting-group">
+                            <div class="setting-row-top">
+                                <span>🎵 <span data-i18n="musicVolume">Arka Plan Müziği</span></span>
+                                <span class="volume-val-tag" id="music-vol-label">55%</span>
+                            </div>
+                            <input type="range" id="music-slider" min="0" max="100" value="55">
+                            <div class="track-selector-row">
+                                <span id="settings-track-name">Gece Esintisi</span>
+                                <button class="mini-next-btn" id="settings-next-track-btn" data-i18n="nextTrack">Sonraki Parça ⏭</button>
+                            </div>
+                        </div>
+
+                        <div class="setting-group">
+                            <div class="setting-row-top">
+                                <span>🔊 <span data-i18n="sfxVolume">Ses Efektleri (SFX)</span></span>
+                                <span class="volume-val-tag" id="sfx-vol-label">80%</span>
+                            </div>
+                            <input type="range" id="sfx-slider" min="0" max="100" value="80">
+                        </div>
+
+                        <div class="setting-group">
+                            <div class="setting-row-inline">
+                                <span>📳 <span data-i18n="screenShake">Titreşim & Sarsıntı</span></span>
+                                <div class="toggle-switch on" id="shake-toggle">
+                                    <div class="toggle-knob"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="setting-group">
+                            <div class="setting-row-top" style="margin-bottom:4px;">
+                                <span>🌐 <span data-i18n="language">Dil Seçimi</span></span>
+                            </div>
+                            <div class="lang-grid">
+                                <button class="lang-btn active" data-lang="tr">🇹🇷 Türkçe</button>
+                                <button class="lang-btn" data-lang="en">🇬🇧 English</button>
+                                <button class="lang-btn" data-lang="ar">🇸🇦 العربية</button>
+                                <button class="lang-btn" data-lang="ru">🇷🇺 Русский</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- TEKİL ALT GEZİNME ÇUBUĞU (4 TEMİZ SEKME) -->
+            <nav class="bottom-nav">
+                <button class="nav-tab-btn active" data-tab="tab-home">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                    </svg>
+                    <span data-i18n="navPlay">Oyna</span>
+                </button>
+                <button class="nav-tab-btn" data-tab="tab-themes">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="13.5" cy="6.5" r=".5"></circle>
+                        <circle cx="17.5" cy="10.5" r=".5"></circle>
+                        <circle cx="8.5" cy="7.5" r=".5"></circle>
+                        <circle cx="6.5" cy="12.5" r=".5"></circle>
+                        <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"></path>
+                    </svg>
+                    <span data-i18n="navThemes">Temalar</span>
+                </button>
+                <button class="nav-tab-btn" data-tab="tab-stats">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="20" x2="18" y2="10"></line>
+                        <line x1="12" y1="20" x2="12" y2="4"></line>
+                        <line x1="6" y1="20" x2="6" y2="14"></line>
+                    </svg>
+                    <span data-i18n="navStats">Skorlar</span>
+                </button>
+                <button class="nav-tab-btn" data-tab="tab-settings">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span data-i18n="navSettings">Ayarlar</span>
+                </button>
+            </nav>
+        </section>
+
+        <!-- ==========================================
+             2. OYUN EKRANI
+             ========================================== -->
+        <section id="game-screen" class="screen">
+            <header class="game-header">
+                <button class="icon-btn" id="pause-btn" title="Duraklat">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="currentColor">
+                        <rect x="6" y="4" width="4" height="16" rx="1.5"></rect>
+                        <rect x="14" y="4" width="4" height="16" rx="1.5"></rect>
+                    </svg>
+                </button>
+
+                <div class="score-pill">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                        <path d="M7 4H17V10C17 12.7614 14.7614 15 12 15C9.23858 15 7 12.7614 7 10V4Z" fill="#FBBF24"/>
+                        <path d="M12 15V19M8 19H16" stroke="#FBBF24" stroke-width="2.2" stroke-linecap="round"/>
+                    </svg>
+                    <div class="score-pill-info">
+                        <span class="score-pill-label" data-i18n="bestShort">Rekor</span>
+                        <span class="score-pill-val gold" id="best-score-el">0</span>
+                    </div>
+                </div>
+
+                <div class="score-pill">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none">
+                        <path d="M12 2L14.9 8.26L22 9.27L16.9 14.14L18.18 21.02L12 17.77L5.82 21.02L7.1 14.14L2 9.27L9.1 8.26L12 2Z" fill="#38BDF8"/>
+                    </svg>
+                    <div class="score-pill-info">
+                        <span class="score-pill-label" data-i18n="score">Skor</span>
+                        <span class="score-pill-val" id="current-score-el">0</span>
+                    </div>
+                </div>
+
+                <button class="icon-btn" id="ingame-next-track-btn" title="Sonraki Müzik">
+                    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 18V5l12-2v13"></path>
+                        <circle cx="6" cy="18" r="3"></circle>
+                        <circle cx="18" cy="16" r="3"></circle>
+                    </svg>
+                </button>
+            </header>
+
+            <div id="streak-bar-container">
+                <div id="streak-badge">🔥 <span data-i18n="comboStreak">Kombo Serisi</span>: <span id="streak-count-el">x2</span></div>
+            </div>
+
+            <div id="canvas-container">
+                <canvas id="game-canvas"></canvas>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- ==========================================
+         DURAKLATMA MENÜSÜ (PAUSE)
+         ========================================== -->
+    <div id="pause-modal" class="modal-overlay">
+        <div class="modal-card">
+            <h2 style="font-size:1.7rem; margin-bottom:4px;" data-i18n="pausedTitle">Oyun Duraklatıldı</h2>
+            <p style="font-size:0.88rem; color:var(--text-secondary);" data-i18n="pausedDesc">Ne yapmak istersin?</p>
+
+            <div class="modal-btn-stack">
+                <button class="btn-action btn-green" id="resume-btn" data-i18n="resume">Devam Et</button>
+                <button class="btn-action btn-blue" id="pause-restart-btn" data-i18n="restart">Yeniden Başlat</button>
+                <button class="btn-action btn-slate" id="pause-home-btn" data-i18n="mainMenu">Ana Menü</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==========================================
+         OYUN BİTTİ EKRANI (GAME OVER)
+         ========================================== -->
+    <div id="gameover-overlay" class="modal-overlay">
+        <div class="modal-card">
+            <h2 style="font-size:1.95rem;" data-i18n="gameOverTitle">Oyun Bitti</h2>
+            <p style="font-size:0.88rem; color:var(--text-secondary); margin-top:4px;" data-i18n="gameOverDesc">Hamle yapılabilecek boş alan kalmadı!</p>
+            <div class="new-record-badge" id="new-record-badge" data-i18n="newRecord">🎉 YENİ REKOR!</div>
+
+            <div class="gameover-scores">
+                <div class="go-box">
+                    <span data-i18n="yourScore">Skorun</span>
+                    <strong id="final-score-el">0</strong>
+                </div>
+                <div class="go-box gold">
+                    <span data-i18n="bestScore">En Yüksek</span>
+                    <strong id="final-best-el">0</strong>
+                </div>
+            </div>
+
+            <div class="modal-btn-stack">
+                <button class="btn-action btn-green" id="play-again-btn" data-i18n="playAgain">Tekrar Oyna</button>
+                <button class="btn-action btn-slate" id="gameover-home-btn" data-i18n="mainMenu">Ana Menü</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * BLOCK BLAST STUDIO
+         * - Derin Uzay (Yıldızlı Gece + Neon Işıltılı Bloklar)
+         * - Kış Ambiyansı (Süzülen Kar Taneleri + Donuk Buz Dokulu Bloklar)
+         * - Altın Gece Teması
+         * - Tekli ve 2'li Çapraz Bloklar dahil Geniş Şekil Havuzu
+         * - 3 Farklı Rahatlatıcı Müzik Parçası + Yumuşak Crossfade Geçişleri
+         */
+
+        // ==========================================
+        // 1. ÇOKLU DİL SÖZLÜĞÜ (i18n)
+        // ==========================================
+        const TRANSLATIONS = {
+            tr: {
+                subtitle: 'Zihnini dinlendir, blokları birleştir!',
+                bestScore: 'En Yüksek Skor',
+                bestShort: 'Rekor',
+                score: 'Skor',
+                play: 'OYNA',
+                navPlay: 'Oyna',
+                navThemes: 'Temalar',
+                navStats: 'Skorlar',
+                navSettings: 'Ayarlar',
+                themesTitle: 'Görünüm & Temalar',
+                themesDesc: 'Gece uzayı, donuk kış veya altın atmosferini seç.',
+                statsTitle: 'Skorlar & İstatistik',
+                statsDesc: 'Tüm oyun performansın burada saklanır.',
+                gamesPlayed: 'Oynanan Oyun',
+                linesCleared: 'Temizlenen Hat',
+                maxCombo: 'En Yüksek Kombo',
+                masterRankTitle: 'Blok Ustası Seviyesi',
+                rankLow: '10.000+ skor barajını aşarak ustalık rozeti kazan!',
+                rankHigh: 'Tebrikler! 10.000+ puan ile gerçek bir Blok Ustasısın!',
+                settingsTitle: 'Ayarlar',
+                settingsDesc: 'Ses, müzik ve dil tercihlerini düzenle.',
+                musicVolume: 'Arka Plan Müziği',
+                sfxVolume: 'Ses Efektleri (SFX)',
+                screenShake: 'Titreşim & Sarsıntı',
+                language: 'Dil Seçimi',
+                nextTrack: 'Sonraki Parça ⏭',
+                pausedTitle: 'Oyun Duraklatıldı',
+                pausedDesc: 'Ne yapmak istersin?',
+                resume: 'Devam Et',
+                restart: 'Yeniden Başlat',
+                mainMenu: 'Ana Menü',
+                gameOverTitle: 'Oyun Bitti',
+                gameOverDesc: 'Hamle yapılabilecek boş alan kalmadı!',
+                newRecord: '🎉 YENİ REKOR!',
+                yourScore: 'Skorun',
+                playAgain: 'Tekrar Oyna',
+                comboStreak: 'Kombo Serisi',
+                comboWord: 'Kombo',
+                praise2: 'HARİKA!',
+                praise3: 'MUHTEŞEM!',
+                praise4: 'EFSANEVİ!',
+                themeSpaceName: '🌌 Derin Uzay',
+                themeSpaceDesc: 'Karanlık yıldızlı gece ve hafif ışıldayan kozmik taşlar',
+                themeWinterName: '❄️ Kış Ambiyansı',
+                themeWinterDesc: 'Süzülen kar taneleri ve donuk buz dokulu taşlar',
+                themeGoldName: '✨ Altın Gece',
+                themeGoldDesc: 'Sıcak kehribar ve gece moru parlak taşlar',
+                track0: 'Gece Esintisi',
+                track1: 'Yıldız Tozu',
+                track2: 'Derin Odak'
+            },
+            en: {
+                subtitle: 'Relax your mind, match the blocks!',
+                bestScore: 'Best Score',
+                bestShort: 'Best',
+                score: 'Score',
+                play: 'PLAY',
+                navPlay: 'Play',
+                navThemes: 'Themes',
+                navStats: 'Scores',
+                navSettings: 'Settings',
+                themesTitle: 'Visual Themes',
+                themesDesc: 'Choose deep space, frosted winter, or golden night.',
+                statsTitle: 'Scores & Stats',
+                statsDesc: 'Your lifetime puzzle performance.',
+                gamesPlayed: 'Games Played',
+                linesCleared: 'Lines Cleared',
+                maxCombo: 'Highest Combo',
+                masterRankTitle: 'Block Master Rank',
+                rankLow: 'Reach 10,000+ score to unlock Master status!',
+                rankHigh: 'Amazing! You are a true 10,000+ Block Master!',
+                settingsTitle: 'Settings',
+                settingsDesc: 'Adjust audio, music and language.',
+                musicVolume: 'Background Music',
+                sfxVolume: 'Sound Effects (SFX)',
+                screenShake: 'Vibration & Shake',
+                language: 'Language',
+                nextTrack: 'Next Track ⏭',
+                pausedTitle: 'Game Paused',
+                pausedDesc: 'What would you like to do?',
+                resume: 'Resume',
+                restart: 'Restart',
+                mainMenu: 'Main Menu',
+                gameOverTitle: 'Game Over',
+                gameOverDesc: 'No more valid moves available!',
+                newRecord: '🎉 NEW RECORD!',
+                yourScore: 'Your Score',
+                playAgain: 'Play Again',
+                comboStreak: 'Combo Streak',
+                comboWord: 'Combo',
+                praise2: 'GREAT!',
+                praise3: 'AWESOME!',
+                praise4: 'LEGENDARY!',
+                themeSpaceName: '🌌 Deep Space',
+                themeSpaceDesc: 'Dark starry cosmos with softly glowing neon blocks',
+                themeWinterName: '❄️ Winter Ambience',
+                themeWinterDesc: 'Drifting snowflakes with frosted ice blocks',
+                themeGoldName: '✨ Golden Night',
+                themeGoldDesc: 'Warm amber hues and twilight purple gloss',
+                track0: 'Night Breeze',
+                track1: 'Stardust',
+                track2: 'Deep Focus'
+            },
+            ar: {
+                subtitle: 'أرح ذهنك وطابق المكعبات بذكاء!',
+                bestScore: 'أعلى نتيجة',
+                bestShort: 'الأفضل',
+                score: 'النتيجة',
+                play: 'العب الآن',
+                navPlay: 'العب',
+                navThemes: 'المظاهر',
+                navStats: 'النتائج',
+                navSettings: 'الإعدادات',
+                themesTitle: 'المظاهر والألوان',
+                themesDesc: 'اختر الفضاء العميق أو أجواء الشتاء المتجمدة.',
+                statsTitle: 'النتائج والإحصائيات',
+                statsDesc: 'سجل إنجازاتك الكامل في اللعبة.',
+                gamesPlayed: 'مرات اللعب',
+                linesCleared: 'الخطوط المكتملة',
+                maxCombo: 'أعلى كومبو',
+                masterRankTitle: 'رتبة خبير المكعبات',
+                rankLow: 'تجاوز حاجز 10,000 نقطة للحصول على وسام الخبير!',
+                rankHigh: 'رائع! لقد تجاوزت 10,000 نقطة وأصبحت خبيراً!',
+                settingsTitle: 'الإعدادات',
+                settingsDesc: 'تحكم بالصوت والموسيقى واللغة.',
+                musicVolume: 'موسيقى الخلفية',
+                sfxVolume: 'المؤثرات الصوتية',
+                screenShake: 'الاهتزاز والحركة',
+                language: 'اللغة',
+                nextTrack: 'المقطع التالي ⏭',
+                pausedTitle: 'اللعبة متوقفة',
+                pausedDesc: 'ماذا تود أن تفعل؟',
+                resume: 'متابعة',
+                restart: 'إعادة اللعب',
+                mainMenu: 'القائمة الرئيسية',
+                gameOverTitle: 'انتهت اللعبة',
+                gameOverDesc: 'لا توجد مساحات فارغة متبقية!',
+                newRecord: '🎉 رقم قياسي جديد!',
+                yourScore: 'نتيجتك',
+                playAgain: 'العب مجدداً',
+                comboStreak: 'سلسلة كومبو',
+                comboWord: 'كومبو',
+                praise2: 'رائع!',
+                praise3: 'مذهل!',
+                praise4: 'أسطوري!',
+                themeSpaceName: '🌌 الفضاء العميق',
+                themeSpaceDesc: 'سماء ليلية مرصعة بالنجوم ومكعبات متوهجة بلطف',
+                themeWinterName: '❄️ أجواء الشتاء',
+                themeWinterDesc: 'ندف ثلج متساقطة ومكعبات جليدية متجمدة',
+                themeGoldName: '✨ الليل الذهبي',
+                themeGoldDesc: 'درجات الكهرمان الدافئة والبنفسجي اللامع',
+                track0: 'نسيم الليل',
+                track1: 'غبار النجوم',
+                track2: 'تركيز عميق'
+            },
+            ru: {
+                subtitle: 'Расслабься и собирай линии из блоков!',
+                bestScore: 'Рекорд',
+                bestShort: 'Рекорд',
+                score: 'Счёт',
+                play: 'ИГРАТЬ',
+                navPlay: 'Играть',
+                navThemes: 'Темы',
+                navStats: 'Рекорды',
+                navSettings: 'Настройки',
+                themesTitle: 'Оформление и темы',
+                themesDesc: 'Выбери глубокий космос, зимний лёд или золотую ночь.',
+                statsTitle: 'Рекорды и статистика',
+                statsDesc: 'Твои общие рекорды и прогресс.',
+                gamesPlayed: 'Сыграно игр',
+                linesCleared: 'Собрано линий',
+                maxCombo: 'Макс. комбо',
+                masterRankTitle: 'Ранг Мастера Блоков',
+                rankLow: 'Набери 10 000+ очков, чтобы стать Мастером!',
+                rankHigh: 'Поздравляем! Вы настоящий Мастер 10 000+!',
+                settingsTitle: 'Настройки',
+                settingsDesc: 'Настрой звук, музыку и язык.',
+                musicVolume: 'Фоновая музыка',
+                sfxVolume: 'Звуковые эффекты',
+                screenShake: 'Вибрация и тряска',
+                language: 'Язык',
+                nextTrack: 'Следующий трек ⏭',
+                pausedTitle: 'Пауза',
+                pausedDesc: 'Что вы хотите сделать?',
+                resume: 'Продолжить',
+                restart: 'Заново',
+                mainMenu: 'Главное меню',
+                gameOverTitle: 'Игра окончена',
+                gameOverDesc: 'Больше нет доступных ходов!',
+                newRecord: '🎉 НОВЫЙ РЕКОРД!',
+                yourScore: 'Ваш счёт',
+                playAgain: 'Играть снова',
+                comboStreak: 'Серия комбо',
+                comboWord: 'Комбо',
+                praise2: 'ОТЛИЧНО!',
+                praise3: 'СУПЕР!',
+                praise4: 'ЛЕГЕНДАРНО!',
+                themeSpaceName: '🌌 Глубокий Космос',
+                themeSpaceDesc: 'Тёмное звёздное небо и мягко светящиеся блоки',
+                themeWinterName: '❄️ Зимняя Атмосфера',
+                themeWinterDesc: 'Падающие снежинки и морозные ледяные блоки',
+                themeGoldName: '✨ Золотая Ночь',
+                themeGoldDesc: 'Тёплый янтарь и ночной фиолетовый блеск',
+                track0: 'Ночной Бриз',
+                track1: 'Звёздная Пыль',
+                track2: 'Глубокий Фокус'
+            }
+        };
+
+        // ==========================================
+        // 2. GÖRSEL TEMALAR (DERİN UZAY, KIŞ AMBİYANSI, ALTIN GECE)
+        // ==========================================
+        const VISUAL_THEMES = {
+            space: {
+                id: 'space',
+                nameKey: 'themeSpaceName',
+                descKey: 'themeSpaceDesc',
+                bgTop: '#070b19',
+                bgBottom: '#020308',
+                boardBg: 'rgba(11, 16, 33, 0.88)',
+                cellBg: 'rgba(22, 31, 58, 0.72)',
+                blockStyle: 'glow', // Hafif neon dış ışıltılı kozmik bloklar
+                atmosphereType: 'stars',
+                blocks: [
+                    { main: '#06b6d4', light: '#a5f3fc', dark: '#0e7490', glow: 'rgba(34, 211, 238, 0.55)' },
+                    { main: '#8b5cf6', light: '#ddd6fe', dark: '#5b21b6', glow: 'rgba(167, 139, 250, 0.55)' },
+                    { main: '#ec4899', light: '#fbcfe8', dark: '#9d174d', glow: 'rgba(244, 114, 182, 0.55)' },
+                    { main: '#10b981', light: '#a7f3d0', dark: '#065f46', glow: 'rgba(52, 211, 153, 0.55)' },
+                    { main: '#3b82f6', light: '#bfdbfe', dark: '#1e40af', glow: 'rgba(96, 165, 250, 0.55)' },
+                    { main: '#f59e0b', light: '#fde68a', dark: '#b45309', glow: 'rgba(251, 191, 36, 0.55)' },
+                    { main: '#f43f5e', light: '#fecdd3', dark: '#9f1239', glow: 'rgba(251, 113, 133, 0.55)' }
+                ]
+            },
+            winter: {
+                id: 'winter',
+                nameKey: 'themeWinterName',
+                descKey: 'themeWinterDesc',
+                bgTop: '#0c2338',
+                bgBottom: '#05101c',
+                boardBg: 'rgba(13, 35, 56, 0.86)',
+                cellBg: 'rgba(24, 57, 87, 0.68)',
+                blockStyle: 'frosted', // Donuk buz dokulu ve kristalli soğuk bloklar
+                atmosphereType: 'snow',
+                blocks: [
+                    { main: '#38bdf8', light: '#e0f2fe', dark: '#0369a1', glow: 'rgba(125, 211, 252, 0.45)' },
+                    { main: '#67e8f9', light: '#ecfeff', dark: '#0e7490', glow: 'rgba(165, 243, 252, 0.45)' },
+                    { main: '#818cf8', light: '#e0e7ff', dark: '#3730a3', glow: 'rgba(165, 180, 252, 0.45)' },
+                    { main: '#2dd4bf', light: '#ccfbf1', dark: '#115e59', glow: 'rgba(94, 234, 212, 0.45)' },
+                    { main: '#93c5fd', light: '#eff6ff', dark: '#1d4ed8', glow: 'rgba(191, 219, 254, 0.45)' },
+                    { main: '#a5b4fc', light: '#eef2ff', dark: '#4338ca', glow: 'rgba(199, 210, 254, 0.45)' },
+                    { main: '#7dd3fc', light: '#f0f9ff', dark: '#0284c7', glow: 'rgba(186, 230, 253, 0.45)' }
+                ]
+            },
+            royal: {
+                id: 'royal',
+                nameKey: 'themeGoldName',
+                descKey: 'themeGoldDesc',
+                bgTop: '#1e132e',
+                bgBottom: '#0a0612',
+                boardBg: 'rgba(29, 19, 46, 0.88)',
+                cellBg: 'rgba(46, 31, 71, 0.72)',
+                blockStyle: 'glossy',
+                atmosphereType: 'stars',
+                blocks: [
+                    { main: '#f59e0b', light: '#fde68a', dark: '#b45309', glow: 'rgba(245, 158, 11, 0.5)' },
+                    { main: '#ec4899', light: '#f9a8d4', dark: '#be185d', glow: 'rgba(236, 72, 153, 0.5)' },
+                    { main: '#8b5cf6', light: '#ddd6fe', dark: '#5b21b6', glow: 'rgba(139, 92, 246, 0.5)' },
+                    { main: '#14b8a6', light: '#99f6e4', dark: '#0f766e', glow: 'rgba(20, 184, 166, 0.5)' },
+                    { main: '#fb7185', light: '#fecdd3', dark: '#e11d48', glow: 'rgba(251, 113, 133, 0.5)' },
+                    { main: '#eab308', light: '#fef08a', dark: '#a16207', glow: 'rgba(234, 179, 8, 0.5)' },
+                    { main: '#6366f1', light: '#c7d2fe', dark: '#4338ca', glow: 'rgba(99, 102, 241, 0.5)' }
+                ]
+            }
+        };
+
+        // ==========================================
+        // 3. YUMUŞAK GEÇİŞLİ (CROSSFADE) 3 PARÇALI MÜZİK + SFX STÜDYOSU
+        // ==========================================
+        class AudioStudio {
+            constructor(onTrackChangeCallback) {
+                this.onTrackChange = onTrackChangeCallback;
+                this.ctx = null;
+                this.masterMusicGain = null;
+                this.sfxGain = null;
+                this.musicVolume = 0.55;
+                this.sfxVolume = 0.80;
+
+                this.isMusicRunning = false;
+                this.musicTimer = null;
+                this.stepIndex = 0;
+                this.currentTrackIndex = 0;
+                this.activeTrackGain = null;
+
+                this.tracks = [
+                    {
+                        id: 0,
+                        nameKey: 'track0', // Gece Esintisi
+                        stepMs: 480,
+                        stepsPerTrack: 64,
+                        filterFreq: 1100,
+                        padType: 'sine',
+                        leadType: 'sine',
+                        chords: [
+                            [174.61, 220.00, 261.63, 329.63],
+                            [164.81, 196.00, 246.94, 293.66],
+                            [146.83, 174.61, 220.00, 261.63],
+                            [130.81, 164.81, 196.00, 246.94]
+                        ],
+                        melodyPool: [523.25, 587.33, 659.25, 783.99, 880.00]
+                    },
+                    {
+                        id: 1,
+                        nameKey: 'track1', // Yıldız Tozu
+                        stepMs: 430,
+                        stepsPerTrack: 64,
+                        filterFreq: 1450,
+                        padType: 'triangle',
+                        leadType: 'sine',
+                        chords: [
+                            [220.00, 261.63, 329.63, 392.00],
+                            [174.61, 220.00, 261.63, 349.23],
+                            [130.81, 196.00, 246.94, 329.63],
+                            [196.00, 246.94, 293.66, 392.00]
+                        ],
+                        melodyPool: [659.25, 783.99, 880.00, 987.77, 1174.66]
+                    },
+                    {
+                        id: 2,
+                        nameKey: 'track2', // Derin Odak
+                        stepMs: 520,
+                        stepsPerTrack: 64,
+                        filterFreq: 950,
+                        padType: 'sine',
+                        leadType: 'triangle',
+                        chords: [
+                            [146.83, 220.00, 261.63, 329.63],
+                            [196.00, 246.94, 329.63, 349.23],
+                            [164.81, 246.94, 293.66, 392.00],
+                            [220.00, 261.63, 329.63, 440.00]
+                        ],
+                        melodyPool: [440.00, 523.25, 587.33, 659.25, 783.99]
+                    }
+                ];
+            }
+
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (!AudioCtx) return;
+                    this.ctx = new AudioCtx();
+
+                    this.masterMusicGain = this.ctx.createGain();
+                    this.masterMusicGain.gain.value = this.musicVolume * 0.28;
+                    this.masterMusicGain.connect(this.ctx.destination);
+
+                    this.sfxGain = this.ctx.createGain();
+                    this.sfxGain.gain.value = this.sfxVolume;
+                    this.sfxGain.connect(this.ctx.destination);
+                }
+
+                if (this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+
+                if (!this.isMusicRunning) {
+                    this.startTrackWithCrossfade(this.currentTrackIndex);
+                }
+            }
+
+            setMusicVolume(val0to1) {
+                this.musicVolume = val0to1;
+                if (this.masterMusicGain && this.ctx) {
+                    this.masterMusicGain.gain.setTargetAtTime(this.musicVolume * 0.28, this.ctx.currentTime, 0.1);
+                }
+            }
+
+            setSfxVolume(val0to1) {
+                this.sfxVolume = val0to1;
+                if (this.sfxGain && this.ctx) {
+                    this.sfxGain.gain.setTargetAtTime(this.sfxVolume, this.ctx.currentTime, 0.05);
+                }
+            }
+
+            nextTrack() {
+                this.init();
+                const nextIdx = (this.currentTrackIndex + 1) % this.tracks.length;
+                this.startTrackWithCrossfade(nextIdx);
+            }
+
+            startTrackWithCrossfade(trackIdx) {
+                if (!this.ctx) return;
+                clearTimeout(this.musicTimer);
+                this.isMusicRunning = true;
+                this.currentTrackIndex = trackIdx;
+                this.stepIndex = 0;
+
+                const now = this.ctx.currentTime;
+                const track = this.tracks[trackIdx];
+
+                if (this.activeTrackGain) {
+                    const oldGain = this.activeTrackGain;
+                    oldGain.gain.cancelScheduledValues(now);
+                    oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+                    oldGain.gain.linearRampToValueAtTime(0.0001, now + 2.4);
+                    setTimeout(() => {
+                        try { oldGain.disconnect(); } catch (_) {}
+                    }, 2600);
+                }
+
+                const newTrackFilter = this.ctx.createBiquadFilter();
+                newTrackFilter.type = 'lowpass';
+                newTrackFilter.frequency.value = track.filterFreq;
+                newTrackFilter.Q.value = 0.7;
+
+                const newTrackGain = this.ctx.createGain();
+                newTrackGain.gain.setValueAtTime(0.0001, now);
+                newTrackGain.gain.linearRampToValueAtTime(1.0, now + 2.4);
+
+                newTrackFilter.connect(newTrackGain);
+                newTrackGain.connect(this.masterMusicGain);
+
+                this.activeTrackGain = newTrackGain;
+
+                if (this.onTrackChange) {
+                    this.onTrackChange(track);
+                }
+
+                const tick = () => {
+                    if (!this.isMusicRunning) return;
+
+                    if (this.stepIndex >= track.stepsPerTrack) {
+                        this.nextTrack();
+                        return;
+                    }
+
+                    if (this.ctx && this.ctx.state === 'running' && this.musicVolume > 0.01) {
+                        this.playTrackStep(track, newTrackFilter);
+                    }
+
+                    this.stepIndex++;
+                    this.musicTimer = setTimeout(tick, track.stepMs);
+                };
+
+                tick();
+            }
+
+            playTrackStep(track, targetFilter) {
+                const now = this.ctx.currentTime;
+
+                if (this.stepIndex % 8 === 0) {
+                    const chordIdx = Math.floor(this.stepIndex / 8) % track.chords.length;
+                    const chord = track.chords[chordIdx];
+
+                    chord.forEach((freq, i) => {
+                        const osc = this.ctx.createOscillator();
+                        const gain = this.ctx.createGain();
+
+                        osc.type = i === 0 ? track.padType : 'sine';
+                        osc.frequency.setValueAtTime(freq, now);
+                        osc.detune.setValueAtTime((Math.random() - 0.5) * 5, now);
+
+                        const peak = i === 0 ? 0.15 : 0.085;
+                        gain.gain.setValueAtTime(0.0001, now);
+                        gain.gain.linearRampToValueAtTime(peak, now + 0.95);
+                        gain.gain.exponentialRampToValueAtTime(0.0006, now + 4.3);
+
+                        osc.connect(gain);
+                        gain.connect(targetFilter);
+
+                        osc.start(now);
+                        osc.stop(now + 4.4);
+                    });
+                }
+
+                if (Math.random() < 0.56) {
+                    const noteFreq = track.melodyPool[Math.floor(Math.random() * track.melodyPool.length)];
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+
+                    osc.type = track.leadType;
+                    osc.frequency.setValueAtTime(noteFreq, now);
+
+                    gain.gain.setValueAtTime(0.0001, now);
+                    gain.gain.linearRampToValueAtTime(0.10, now + 0.06);
+                    gain.gain.exponentialRampToValueAtTime(0.0005, now + 1.7);
+
+                    osc.connect(gain);
+                    gain.connect(targetFilter);
+
+                    osc.start(now);
+                    osc.stop(now + 1.75);
+                }
+            }
+
+            // --- OYUN SES EFEKTLERİ (SFX) ---
+            playPickup() {
+                this.init();
+                if (!this.ctx || this.sfxVolume <= 0.01) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(340, now);
+                osc.frequency.exponentialRampToValueAtTime(580, now + 0.075);
+                gain.gain.setValueAtTime(0.18, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+                osc.connect(gain);
+                gain.connect(this.sfxGain);
+                osc.start(now);
+                osc.stop(now + 0.09);
+            }
+
+            playDrop() {
+                this.init();
+                if (!this.ctx || this.sfxVolume <= 0.01) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(210, now);
+                osc.frequency.exponentialRampToValueAtTime(90, now + 0.11);
+                gain.gain.setValueAtTime(0.28, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+                osc.connect(gain);
+                gain.connect(this.sfxGain);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            playReturn() {
+                this.init();
+                if (!this.ctx || this.sfxVolume <= 0.01) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(250, now);
+                osc.frequency.exponentialRampToValueAtTime(165, now + 0.09);
+                gain.gain.setValueAtTime(0.12, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+                osc.connect(gain);
+                gain.connect(this.sfxGain);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            }
+
+            playClear(linesCount, streak) {
+                this.init();
+                if (!this.ctx || this.sfxVolume <= 0.01) return;
+                const now = this.ctx.currentTime;
+                const baseNotes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
+                const pitchBoost = Math.min(streak * 35, 280);
+                const noteCount = Math.min(2 + linesCount, baseNotes.length);
+
+                for (let i = 0; i < noteCount; i++) {
+                    const startTime = now + i * 0.055;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(baseNotes[i] + pitchBoost, startTime);
+                    osc.frequency.exponentialRampToValueAtTime((baseNotes[i] + pitchBoost) * 1.03, startTime + 0.25);
+                    gain.gain.setValueAtTime(0.001, startTime);
+                    gain.gain.linearRampToValueAtTime(0.22, startTime + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.32);
+                    osc.connect(gain);
+                    gain.connect(this.sfxGain);
+                    osc.start(startTime);
+                    osc.stop(startTime + 0.34);
+                }
+            }
+
+            playSpawn() {
+                this.init();
+                if (!this.ctx || this.sfxVolume <= 0.01) return;
+                const now = this.ctx.currentTime;
+                [440, 554.37].forEach((freq, idx) => {
+                    const t = now + idx * 0.045;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.08, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.12);
+                    osc.connect(gain);
+                    gain.connect(this.sfxGain);
+                    osc.start(t);
+                    osc.stop(t + 0.13);
+                });
+            }
+
+            playGameOver() {
+                this.init();
+                if (!this.ctx || this.sfxVolume <= 0.01) return;
+                const now = this.ctx.currentTime;
+                const notes = [392.00, 349.23, 311.13, 261.63];
+                notes.forEach((freq, i) => {
+                    const t = now + i * 0.16;
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(freq, t);
+                    gain.gain.setValueAtTime(0.2, t);
+                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.35);
+                    osc.connect(gain);
+                    gain.connect(this.sfxGain);
+                    osc.start(t);
+                    osc.stop(t + 0.36);
+                });
+            }
+        }
+
+        // ==========================================
+        // 4. ARKA PLAN ATMOSFER MOTORU (YILDIZLAR & KAR TANELERİ)
+        // ==========================================
+        class AtmosphereRenderer {
+            constructor() {
+                this.canvas = document.getElementById('bg-atmosphere-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.mode = 'stars';
+                this.particles = [];
+                this.width = 0;
+                this.height = 0;
+                this.resize();
+                window.addEventListener('resize', () => this.resize());
+                this.initParticles();
+            }
+
+            resize() {
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.width = window.innerWidth;
+                this.height = window.innerHeight;
+                this.canvas.width = this.width * dpr;
+                this.canvas.height = this.height * dpr;
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+            }
+
+            setMode(mode) {
+                if (this.mode !== mode) {
+                    this.mode = mode;
+                    this.initParticles();
+                }
+            }
+
+            initParticles() {
+                this.particles = [];
+                if (this.mode === 'stars') {
+                    const count = 85;
+                    for (let i = 0; i < count; i++) {
+                        this.particles.push({
+                            x: Math.random() * this.width,
+                            y: Math.random() * this.height,
+                            r: 0.7 + Math.random() * 1.8,
+                            alpha: 0.25 + Math.random() * 0.75,
+                            twinkleSpeed: 1.2 + Math.random() * 2.5,
+                            twinklePhase: Math.random() * Math.PI * 2,
+                            vy: -2 - Math.random() * 5,
+                            tint: Math.random() > 0.75 ? '#bae6fd' : (Math.random() > 0.5 ? '#e9d5ff' : '#ffffff')
+                        });
+                    }
+                } else if (this.mode === 'snow') {
+                    const count = 65;
+                    for (let i = 0; i < count; i++) {
+                        this.particles.push({
+                            x: Math.random() * this.width,
+                            y: Math.random() * this.height,
+                            r: 1.5 + Math.random() * 3.0,
+                            alpha: 0.25 + Math.random() * 0.55,
+                            vy: 18 + Math.random() * 32,
+                            swaySpeed: 0.8 + Math.random() * 1.4,
+                            swayAmp: 12 + Math.random() * 22,
+                            phase: Math.random() * Math.PI * 2
+                        });
+                    }
+                }
+            }
+
+            updateAndDraw(dt, timeSec) {
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.width, this.height);
+
+                if (this.mode === 'stars') {
+                    for (const s of this.particles) {
+                        s.y += s.vy * dt;
+                        if (s.y < -5) {
+                            s.y = this.height + 5;
+                            s.x = Math.random() * this.width;
+                        }
+                        const twinkle = 0.5 + 0.5 * Math.sin(timeSec * s.twinkleSpeed + s.twinklePhase);
+                        ctx.save();
+                        ctx.globalAlpha = s.alpha * (0.35 + 0.65 * twinkle);
+                        ctx.fillStyle = s.tint;
+                        ctx.beginPath();
+                        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                        ctx.fill();
+
+                        if (s.r > 1.8) {
+                            ctx.shadowColor = s.tint;
+                            ctx.shadowBlur = 8;
+                            ctx.fill();
+                        }
+                        ctx.restore();
+                    }
+                } else if (this.mode === 'snow') {
+                    for (const f of this.particles) {
+                        f.y += f.vy * dt;
+                        const driftX = Math.sin(timeSec * f.swaySpeed + f.phase) * f.swayAmp * dt;
+                        f.x += driftX;
+
+                        if (f.y > this.height + 8) {
+                            f.y = -8;
+                            f.x = Math.random() * this.width;
+                        }
+                        if (f.x < -10) f.x = this.width + 10;
+                        if (f.x > this.width + 10) f.x = -10;
+
+                        ctx.save();
+                        ctx.globalAlpha = f.alpha;
+                        const grad = ctx.createRadialGradient(f.x, f.y, 0, f.x, f.y, f.r);
+                        grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
+                        grad.addColorStop(1, 'rgba(186, 230, 253, 0)');
+                        ctx.fillStyle = grad;
+                        ctx.beginPath();
+                        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+            }
+        }
+
+        // ==========================================
+        // 5. POLİOMİNO ŞEKİL HAVUZU (TEKLİ & 2'Lİ ÇAPRAZ DAHİL)
+        // ==========================================
+        const SHAPES = [
+            // Tekli Blok (1x1)
+            { matrix: [[1]], weight: 6 },
+
+            // 2'li Çapraz Bloklar (\ ve /)
+            { matrix: [[1, 0], [0, 1]], weight: 7 },
+            { matrix: [[0, 1], [1, 0]], weight: 7 },
+
+            // 2'li, 3'lü, 4'lü, 5'li Düz Çubuklar
+            { matrix: [[1, 1]], weight: 7 },
+            { matrix: [[1], [1]], weight: 7 },
+            { matrix: [[1, 1, 1]], weight: 8 },
+            { matrix: [[1], [1], [1]], weight: 8 },
+            { matrix: [[1, 1, 1, 1]], weight: 6 },
+            { matrix: [[1], [1], [1], [1]], weight: 6 },
+            { matrix: [[1, 1, 1, 1, 1]], weight: 4 },
+            { matrix: [[1], [1], [1], [1], [1]], weight: 4 },
+
+            // Kareler (2x2 ve 3x3)
+            { matrix: [[1, 1], [1, 1]], weight: 9 },
+            { matrix: [[1, 1, 1], [1, 1, 1], [1, 1, 1]], weight: 4 },
+
+            // Küçük L Şekilleri (2x2)
+            { matrix: [[1, 0], [1, 1]], weight: 6 },
+            { matrix: [[0, 1], [1, 1]], weight: 6 },
+            { matrix: [[1, 1], [1, 0]], weight: 6 },
+            { matrix: [[1, 1], [0, 1]], weight: 6 },
+
+            // Klasik L ve J Şekilleri
+            { matrix: [[1, 0], [1, 0], [1, 1]], weight: 5 },
+            { matrix: [[0, 1], [0, 1], [1, 1]], weight: 5 },
+            { matrix: [[1, 1], [1, 0], [1, 0]], weight: 5 },
+            { matrix: [[1, 1], [0, 1], [0, 1]], weight: 5 },
+            { matrix: [[1, 1, 1], [1, 0, 0]], weight: 5 },
+            { matrix: [[1, 1, 1], [0, 0, 1]], weight: 5 },
+            { matrix: [[1, 0, 0], [1, 1, 1]], weight: 5 },
+            { matrix: [[0, 0, 1], [1, 1, 1]], weight: 5 },
+
+            // Büyük Köşe L (3x3)
+            { matrix: [[1, 0, 0], [1, 0, 0], [1, 1, 1]], weight: 3 },
+            { matrix: [[0, 0, 1], [0, 0, 1], [1, 1, 1]], weight: 3 },
+            { matrix: [[1, 1, 1], [1, 0, 0], [1, 0, 0]], weight: 3 },
+            { matrix: [[1, 1, 1], [0, 0, 1], [0, 0, 1]], weight: 3 },
+
+            // T Şekilleri
+            { matrix: [[1, 1, 1], [0, 1, 0]], weight: 6 },
+            { matrix: [[0, 1, 0], [1, 1, 1]], weight: 6 },
+            { matrix: [[1, 0], [1, 1], [1, 0]], weight: 5 },
+            { matrix: [[0, 1], [1, 1], [0, 1]], weight: 5 },
+
+            // Z ve S Şekilleri
+            { matrix: [[1, 1, 0], [0, 1, 1]], weight: 5 },
+            { matrix: [[0, 1, 1], [1, 1, 0]], weight: 5 },
+            { matrix: [[0, 1], [1, 1], [1, 0]], weight: 5 },
+            { matrix: [[1, 0], [1, 1], [0, 1]], weight: 5 },
+
+            // 2x3 ve 3x2 Dikdörtgenler
+            { matrix: [[1, 1, 1], [1, 1, 1]], weight: 4 },
+            { matrix: [[1, 1], [1, 1], [1, 1]], weight: 4 }
+        ];
+
+        // ==========================================
+        // 6. ANA UYGULAMA VE OYUN YÖNETİCİSİ
+        // ==========================================
+        class BlockBlastApp {
+            constructor() {
+                const savedTheme = localStorage.getItem('bb_theme');
+                const validTheme = VISUAL_THEMES[savedTheme] ? savedTheme : 'space';
+
+                this.prefs = {
+                    lang: localStorage.getItem('bb_lang') || 'tr',
+                    themeId: validTheme,
+                    musicVol: parseInt(localStorage.getItem('bb_music_vol') ?? '55', 10),
+                    sfxVol: parseInt(localStorage.getItem('bb_sfx_vol') ?? '80', 10),
+                    shake: localStorage.getItem('bb_shake') !== 'false'
+                };
+
+                this.stats = {
+                    bestScore: parseInt(localStorage.getItem('blockblast_tr_best') || '0', 10),
+                    gamesPlayed: parseInt(localStorage.getItem('bb_games_played') || '0', 10),
+                    linesCleared: parseInt(localStorage.getItem('bb_lines_cleared') || '0', 10),
+                    maxCombo: parseInt(localStorage.getItem('bb_max_combo') || '0', 10)
+                };
+
+                this.atmosphere = new AtmosphereRenderer();
+
+                this.audio = new AudioStudio((track) => {
+                    this.updateTrackLabels(track);
+                });
+
+                this.audio.setMusicVolume(this.prefs.musicVol / 100);
+                this.audio.setSfxVolume(this.prefs.sfxVol / 100);
+
+                this.canvas = document.getElementById('game-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.GRID_SIZE = 8;
+                this.grid = [];
+                this.score = 0;
+                this.displayedScore = 0;
+                this.streak = 0;
+                this.movesWithoutClear = 0;
+                this.isGameOver = false;
+                this.isPaused = false;
+                this.isInGame = false;
+
+                this.tray = [null, null, null];
+                this.draggingPiece = null;
+                this.dragPos = { x: 0, y: 0 };
+                this.isTouchDrag = false;
+                this.hoverGridPos = null;
+                this.previewClearRows = [];
+                this.previewClearCols = [];
+
+                this.particles = [];
+                this.clearingCells = [];
+                this.floatingTexts = [];
+                this.placedPulseCells = [];
+                this.shakeTimer = 0;
+                this.shakeIntensity = 0;
+
+                this.layout = {
+                    width: 0, height: 0, boardX: 0, boardY: 0,
+                    boardSize: 0, cellSize: 0, cellGap: 5,
+                    trayY: 0, trayHeight: 0, trayCellSize: 0
+                };
+
+                this.initUI();
+                this.applyTheme(this.prefs.themeId);
+                this.applyLanguage(this.prefs.lang);
+                this.refreshStatsUI();
+
+                this.lastTime = performance.now();
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            t(key) {
+                const dict = TRANSLATIONS[this.prefs.lang] || TRANSLATIONS.tr;
+                return dict[key] || TRANSLATIONS.tr[key] || key;
+            }
+
+            initUI() {
+                const unlockAudio = () => {
+                    this.audio.init();
+                    window.removeEventListener('pointerdown', unlockAudio);
+                };
+                window.addEventListener('pointerdown', unlockAudio);
+
+                // Tekil Alt Sekme Geçişleri
+                document.querySelectorAll('.nav-tab-btn[data-tab]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.audio.playPickup();
+                        const targetId = btn.getAttribute('data-tab');
+                        document.querySelectorAll('.nav-tab-btn').forEach(b => b.classList.remove('active'));
+                        btn.classList.add('active');
+
+                        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+                        document.getElementById(targetId).classList.add('active');
+                    });
+                });
+
+                // Sonraki Müzik Parçasına Geçiş (Yumuşak Crossfade)
+                const switchNextTrack = () => {
+                    this.audio.nextTrack();
+                };
+                document.getElementById('now-playing-pill').addEventListener('click', switchNextTrack);
+                document.getElementById('settings-next-track-btn').addEventListener('click', switchNextTrack);
+                document.getElementById('ingame-next-track-btn').addEventListener('click', switchNextTrack);
+
+                // Müzik Ses Seviyesi
+                const musicSlider = document.getElementById('music-slider');
+                musicSlider.value = this.prefs.musicVol;
+                document.getElementById('music-vol-label').textContent = `${this.prefs.musicVol}%`;
+                musicSlider.addEventListener('input', (e) => {
+                    this.audio.init();
+                    const val = parseInt(e.target.value, 10);
+                    this.prefs.musicVol = val;
+                    localStorage.setItem('bb_music_vol', String(val));
+                    document.getElementById('music-vol-label').textContent = `${val}%`;
+                    this.audio.setMusicVolume(val / 100);
+                });
+
+                // Efekt Ses Seviyesi
+                const sfxSlider = document.getElementById('sfx-slider');
+                sfxSlider.value = this.prefs.sfxVol;
+                document.getElementById('sfx-vol-label').textContent = `${this.prefs.sfxVol}%`;
+                sfxSlider.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value, 10);
+                    this.prefs.sfxVol = val;
+                    localStorage.setItem('bb_sfx_vol', String(val));
+                    document.getElementById('sfx-vol-label').textContent = `${val}%`;
+                    this.audio.setSfxVolume(val / 100);
+                });
+
+                // Titreşim / Sarsıntı Toggle
+                const shakeToggle = document.getElementById('shake-toggle');
+                if (!this.prefs.shake) shakeToggle.classList.remove('on');
+                shakeToggle.addEventListener('click', () => {
+                    this.prefs.shake = !this.prefs.shake;
+                    localStorage.setItem('bb_shake', String(this.prefs.shake));
+                    shakeToggle.classList.toggle('on', this.prefs.shake);
+                    this.audio.playPickup();
+                });
+
+                // Dil Seçimi
+                document.querySelectorAll('.lang-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const lang = btn.getAttribute('data-lang');
+                        this.applyLanguage(lang);
+                        this.audio.playPickup();
+                    });
+                });
+
+                // Oyuna Başla
+                document.getElementById('start-game-btn').addEventListener('click', () => {
+                    this.audio.init();
+                    this.audio.playPickup();
+                    this.switchScreen('game-screen');
+                    this.startNewGame();
+                });
+
+                // Duraklatma Kontrolleri
+                document.getElementById('pause-btn').addEventListener('click', () => {
+                    this.audio.playPickup();
+                    this.isPaused = true;
+                    document.getElementById('pause-modal').classList.add('visible');
+                });
+
+                document.getElementById('resume-btn').addEventListener('click', () => {
+                    this.audio.playPickup();
+                    this.isPaused = false;
+                    document.getElementById('pause-modal').classList.remove('visible');
+                });
+
+                document.getElementById('pause-restart-btn').addEventListener('click', () => {
+                    this.audio.playPickup();
+                    this.isPaused = false;
+                    document.getElementById('pause-modal').classList.remove('visible');
+                    this.startNewGame();
+                });
+
+                document.getElementById('pause-home-btn').addEventListener('click', () => {
+                    this.audio.playPickup();
+                    this.isPaused = false;
+                    document.getElementById('pause-modal').classList.remove('visible');
+                    this.returnToMenu();
+                });
+
+                // Oyun Sonu Kontrolleri
+                document.getElementById('play-again-btn').addEventListener('click', () => {
+                    this.audio.playPickup();
+                    this.startNewGame();
+                });
+
+                document.getElementById('gameover-home-btn').addEventListener('click', () => {
+                    this.audio.playPickup();
+                    document.getElementById('gameover-overlay').classList.remove('visible');
+                    this.returnToMenu();
+                });
+
+                this.bindCanvasEvents();
+            }
+
+            updateTrackLabels(track) {
+                const name = this.t(track.nameKey);
+                document.getElementById('now-playing-label').textContent = name;
+                document.getElementById('settings-track-name').textContent = name;
+            }
+
+            switchScreen(screenId) {
+                document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+                document.getElementById(screenId).classList.add('active');
+                this.isInGame = (screenId === 'game-screen');
+                if (this.isInGame) {
+                    requestAnimationFrame(() => this.resize());
+                }
+            }
+
+            returnToMenu() {
+                this.isInGame = false;
+                this.refreshStatsUI();
+                this.switchScreen('menu-screen');
+            }
+
+            applyLanguage(lang) {
+                this.prefs.lang = lang;
+                localStorage.setItem('bb_lang', lang);
+
+                document.documentElement.lang = lang;
+                document.documentElement.dir = (lang === 'ar') ? 'rtl' : 'ltr';
+
+                document.querySelectorAll('.lang-btn').forEach(b => {
+                    b.classList.toggle('active', b.getAttribute('data-lang') === lang);
+                });
+
+                document.querySelectorAll('[data-i18n]').forEach(el => {
+                    const key = el.getAttribute('data-i18n');
+                    el.textContent = this.t(key);
+                });
+
+                const currentTrack = this.audio.tracks[this.audio.currentTrackIndex];
+                if (currentTrack) this.updateTrackLabels(currentTrack);
+
+                this.renderThemesList();
+                this.refreshStatsUI();
+            }
+
+            applyTheme(themeId) {
+                const theme = VISUAL_THEMES[themeId] || VISUAL_THEMES.space;
+                this.prefs.themeId = theme.id;
+                this.activeTheme = theme;
+                localStorage.setItem('bb_theme', theme.id);
+
+                document.documentElement.style.setProperty('--bg-top', theme.bgTop);
+                document.documentElement.style.setProperty('--bg-bottom', theme.bgBottom);
+
+                this.atmosphere.setMode(theme.atmosphereType);
+
+                if (this.grid.length > 0) {
+                    for (let r = 0; r < this.GRID_SIZE; r++) {
+                        for (let c = 0; c < this.GRID_SIZE; c++) {
+                            if (this.grid[r][c] && typeof this.grid[r][c].colorIdx === 'number') {
+                                const idx = this.grid[r][c].colorIdx;
+                                this.grid[r][c] = { ...theme.blocks[idx % theme.blocks.length], colorIdx: idx };
+                            }
+                        }
+                    }
+                }
+                for (let i = 0; i < 3; i++) {
+                    if (this.tray[i] && typeof this.tray[i].colorIdx === 'number') {
+                        const idx = this.tray[i].colorIdx;
+                        this.tray[i].theme = { ...theme.blocks[idx % theme.blocks.length], colorIdx: idx };
+                    }
+                }
+
+                this.renderThemesList();
+            }
+
+            renderThemesList() {
+                const container = document.getElementById('themes-container');
+                container.innerHTML = '';
+
+                Object.values(VISUAL_THEMES).forEach(theme => {
+                    const card = document.createElement('div');
+                    card.className = `theme-card ${this.prefs.themeId === theme.id ? 'selected' : ''}`;
+
+                    const swatchesHTML = theme.blocks.slice(0, 4).map(b =>
+                        `<div class="swatch-dot" style="background:linear-gradient(135deg, ${b.light}, ${b.main}); box-shadow: 0 0 8px ${b.glow};"></div>`
+                    ).join('');
+
+                    card.innerHTML = `
+                        <div class="theme-info">
+                            <h3>${this.t(theme.nameKey)}</h3>
+                            <span>${this.t(theme.descKey)}</span>
+                        </div>
+                        <div class="theme-swatches">${swatchesHTML}</div>
+                    `;
+
+                    card.addEventListener('click', () => {
+                        this.audio.playPickup();
+                        this.applyTheme(theme.id);
+                    });
+
+                    container.appendChild(card);
+                });
+            }
+
+            refreshStatsUI() {
+                document.getElementById('menu-best-score').textContent = this.stats.bestScore;
+                document.getElementById('best-score-el').textContent = this.stats.bestScore;
+                document.getElementById('stat-best-score').textContent = this.stats.bestScore;
+                document.getElementById('stat-games-played').textContent = this.stats.gamesPlayed;
+                document.getElementById('stat-lines-cleared').textContent = this.stats.linesCleared;
+                document.getElementById('stat-max-combo').textContent = this.stats.maxCombo;
+
+                const rankTextEl = document.getElementById('rank-desc-text');
+                rankTextEl.textContent = this.stats.bestScore >= 10000 ? this.t('rankHigh') : this.t('rankLow');
+            }
+
+            saveStats() {
+                localStorage.setItem('blockblast_tr_best', String(this.stats.bestScore));
+                localStorage.setItem('bb_games_played', String(this.stats.gamesPlayed));
+                localStorage.setItem('bb_lines_cleared', String(this.stats.linesCleared));
+                localStorage.setItem('bb_max_combo', String(this.stats.maxCombo));
+            }
+
+            // ==========================================
+            // 7. CANVAS ETKİLEŞİMLERİ VE BOYUTLANDIRMA
+            // ==========================================
+            bindCanvasEvents() {
+                window.addEventListener('resize', () => {
+                    if (this.isInGame) this.resize();
+                });
+
+                this.canvas.addEventListener('mousedown', (e) => {
+                    if (e.button !== 0 || this.isPaused) return;
+                    const rect = this.canvas.getBoundingClientRect();
+                    this.handlePointerDown(e.clientX - rect.left, e.clientY - rect.top, false);
+                });
+
+                window.addEventListener('mousemove', (e) => {
+                    if (!this.draggingPiece || this.isTouchDrag || this.isPaused) return;
+                    const rect = this.canvas.getBoundingClientRect();
+                    this.handlePointerMove(e.clientX - rect.left, e.clientY - rect.top);
+                });
+
+                window.addEventListener('mouseup', () => {
+                    if (!this.draggingPiece || this.isTouchDrag) return;
+                    this.handlePointerUp();
+                });
+
+                this.canvas.addEventListener('touchstart', (e) => {
+                    e.preventDefault();
+                    if (this.isPaused) return;
+                    if (e.touches.length > 0) {
+                        const rect = this.canvas.getBoundingClientRect();
+                        const t = e.touches[0];
+                        this.handlePointerDown(t.clientX - rect.left, t.clientY - rect.top, true);
+                    }
+                }, { passive: false });
+
+                window.addEventListener('touchmove', (e) => {
+                    if (!this.draggingPiece || !this.isTouchDrag || this.isPaused) return;
+                    e.preventDefault();
+                    if (e.touches.length > 0) {
+                        const rect = this.canvas.getBoundingClientRect();
+                        const t = e.touches[0];
+                        this.handlePointerMove(t.clientX - rect.left, t.clientY - rect.top);
+                    }
+                }, { passive: false });
+
+                window.addEventListener('touchend', (e) => {
+                    if (!this.draggingPiece || !this.isTouchDrag) return;
+                    e.preventDefault();
+                    this.handlePointerUp();
+                }, { passive: false });
+
+                window.addEventListener('touchcancel', () => {
+                    if (this.draggingPiece) this.cancelDrag();
+                });
+            }
+
+            resize() {
+                const container = document.getElementById('canvas-container');
+                const rect = container.getBoundingClientRect();
+                if (rect.width === 0 || rect.height === 0) return;
+
+                const dpr = Math.min(window.devicePixelRatio || 1, 2);
+                this.canvas.width = rect.width * dpr;
+                this.canvas.height = rect.height * dpr;
+                this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+                this.layout.width = rect.width;
+                this.layout.height = rect.height;
+
+                const maxBoardW = rect.width - 10;
+                const maxBoardH = rect.height * 0.68;
+                const boardSize = Math.floor(Math.min(maxBoardW, maxBoardH));
+
+                this.layout.boardSize = boardSize;
+                this.layout.boardX = Math.floor((rect.width - boardSize) / 2);
+                this.layout.boardY = Math.max(6, Math.floor((rect.height * 0.70 - boardSize) / 2));
+
+                const boardPadding = 10;
+                this.layout.cellGap = Math.max(4, Math.floor(boardSize * 0.013));
+                const innerSize = boardSize - boardPadding * 2;
+                this.layout.cellSize = (innerSize - this.layout.cellGap * (this.GRID_SIZE - 1)) / this.GRID_SIZE;
+                this.layout.boardPadding = boardPadding;
+
+                this.layout.trayY = this.layout.boardY + boardSize + 14;
+                this.layout.trayHeight = Math.max(90, rect.height - this.layout.trayY - 6);
+                this.layout.trayCellSize = Math.min(this.layout.cellSize * 0.56, this.layout.trayHeight / 5.4);
+
+                this.updateTraySlotPositions();
+            }
+
+            updateTraySlotPositions() {
+                const slotWidth = this.layout.width / 3;
+                const centerY = this.layout.trayY + this.layout.trayHeight * 0.5;
+                for (let i = 0; i < 3; i++) {
+                    if (this.tray[i]) {
+                        this.tray[i].homeX = slotWidth * i + slotWidth / 2;
+                        this.tray[i].homeY = centerY;
+                    }
+                }
+            }
+
+            // ==========================================
+            // 8. OYUN DÖNGÜSÜ VE MANTIK
+            // ==========================================
+            startNewGame() {
+                this.stats.gamesPlayed++;
+                this.saveStats();
+
+                this.grid = Array.from({ length: this.GRID_SIZE }, () => Array(this.GRID_SIZE).fill(null));
+                this.score = 0;
+                this.displayedScore = 0;
+                document.getElementById('current-score-el').textContent = '0';
+                document.getElementById('best-score-el').textContent = this.stats.bestScore;
+
+                this.streak = 0;
+                this.movesWithoutClear = 0;
+                this.isGameOver = false;
+                this.isPaused = false;
+                this.draggingPiece = null;
+                this.hoverGridPos = null;
+                this.previewClearRows = [];
+                this.previewClearCols = [];
+                this.particles = [];
+                this.clearingCells = [];
+                this.floatingTexts = [];
+                this.placedPulseCells = [];
+
+                this.updateStreakUI();
+                document.getElementById('gameover-overlay').classList.remove('visible');
+                document.getElementById('new-record-badge').classList.remove('show');
+
+                this.resize();
+                this.spawnTrayPieces(false);
+            }
+
+            getRandomShape() {
+                const totalWeight = SHAPES.reduce((acc, s) => acc + s.weight, 0);
+                let r = Math.random() * totalWeight;
+                for (const shape of SHAPES) {
+                    if (r < shape.weight) return shape.matrix.map(row => [...row]);
+                    r -= shape.weight;
+                }
+                return [[1, 1], [1, 1]];
+            }
+
+            spawnTrayPieces(playSound = true) {
+                const slotWidth = this.layout.width / 3;
+                const centerY = this.layout.trayY + this.layout.trayHeight * 0.5;
+                const palette = this.activeTheme.blocks;
+
+                for (let i = 0; i < 3; i++) {
+                    const matrix = this.getRandomShape();
+                    const colorIdx = Math.floor(Math.random() * palette.length);
+                    const theme = { ...palette[colorIdx], colorIdx };
+                    this.tray[i] = {
+                        index: i,
+                        matrix,
+                        rows: matrix.length,
+                        cols: matrix[0].length,
+                        colorIdx,
+                        theme,
+                        homeX: slotWidth * i + slotWidth / 2,
+                        homeY: centerY,
+                        scale: 0.1,
+                        canFit: true
+                    };
+                }
+
+                if (playSound) this.audio.playSpawn();
+                this.evaluatePlayability();
+            }
+
+            evaluatePlayability() {
+                let anyPieceFits = false;
+                for (let i = 0; i < 3; i++) {
+                    const piece = this.tray[i];
+                    if (!piece) continue;
+
+                    let fitsSomewhere = false;
+                    for (let r = 0; r <= this.GRID_SIZE - piece.rows; r++) {
+                        for (let c = 0; c <= this.GRID_SIZE - piece.cols; c++) {
+                            if (this.canPlaceMatrix(piece.matrix, r, c)) {
+                                fitsSomewhere = true;
+                                break;
+                            }
+                        }
+                        if (fitsSomewhere) break;
+                    }
+
+                    piece.canFit = fitsSomewhere;
+                    if (fitsSomewhere) anyPieceFits = true;
+                }
+
+                const hasPieces = this.tray.some(p => p !== null);
+                if (hasPieces && !anyPieceFits && !this.isGameOver) {
+                    this.triggerGameOver();
+                }
+            }
+
+            triggerGameOver() {
+                this.isGameOver = true;
+                this.audio.playGameOver();
+                this.saveStats();
+
+                const isNewBest = this.score > 0 && this.score >= this.stats.bestScore && this._recordBrokenThisRun;
+
+                setTimeout(() => {
+                    document.getElementById('final-score-el').textContent = this.score;
+                    document.getElementById('final-best-el').textContent = this.stats.bestScore;
+                    document.getElementById('new-record-badge').classList.toggle('show', Boolean(isNewBest));
+                    document.getElementById('gameover-overlay').classList.add('visible');
+                    this._recordBrokenThisRun = false;
+                }, 650);
+            }
+
+            handlePointerDown(x, y, isTouch) {
+                if (this.isGameOver) return;
+                this.audio.init();
+
+                if (y >= this.layout.trayY - 15) {
+                    const slotWidth = this.layout.width / 3;
+                    const slotIndex = Math.floor(x / slotWidth);
+                    if (slotIndex >= 0 && slotIndex < 3 && this.tray[slotIndex]) {
+                        this.draggingPiece = this.tray[slotIndex];
+                        this.isTouchDrag = isTouch;
+                        this.updateDragPosition(x, y);
+                        this.audio.playPickup();
+                    }
+                }
+            }
+
+            handlePointerMove(x, y) {
+                if (!this.draggingPiece) return;
+                this.updateDragPosition(x, y);
+            }
+
+            updateDragPosition(x, y) {
+                const verticalOffset = this.isTouchDrag
+                    ? Math.max(75, this.draggingPiece.rows * this.layout.cellSize * 0.65 + 42)
+                    : Math.max(25, this.draggingPiece.rows * this.layout.cellSize * 0.25);
+
+                this.dragPos.x = x;
+                this.dragPos.y = y - verticalOffset;
+                this.calculateHoverSnap();
+            }
+
+            calculateHoverSnap() {
+                if (!this.draggingPiece) {
+                    this.hoverGridPos = null;
+                    this.previewClearRows = [];
+                    this.previewClearCols = [];
+                    return;
+                }
+
+                const step = this.layout.cellSize + this.layout.cellGap;
+                const startX = this.layout.boardX + this.layout.boardPadding;
+                const startY = this.layout.boardY + this.layout.boardPadding;
+
+                const piecePixelW = this.draggingPiece.cols * step - this.layout.cellGap;
+                const piecePixelH = this.draggingPiece.rows * step - this.layout.cellGap;
+
+                const topLeftX = this.dragPos.x - piecePixelW / 2;
+                const topLeftY = this.dragPos.y - piecePixelH / 2;
+
+                const col = Math.round((topLeftX - startX) / step);
+                const row = Math.round((topLeftY - startY) / step);
+
+                if (this.canPlaceMatrix(this.draggingPiece.matrix, row, col)) {
+                    this.hoverGridPos = { row, col };
+                    this.calculatePreviewClears(this.draggingPiece.matrix, row, col);
+                } else {
+                    this.hoverGridPos = null;
+                    this.previewClearRows = [];
+                    this.previewClearCols = [];
+                }
+            }
+
+            calculatePreviewClears(matrix, startRow, startCol) {
+                const tempGrid = this.grid.map(r => [...r]);
+                for (let r = 0; r < matrix.length; r++) {
+                    for (let c = 0; c < matrix[r].length; c++) {
+                        if (matrix[r][c]) tempGrid[startRow + r][startCol + c] = 'preview';
+                    }
+                }
+
+                const rows = [];
+                const cols = [];
+                for (let r = 0; r < this.GRID_SIZE; r++) {
+                    if (tempGrid[r].every(cell => cell !== null)) rows.push(r);
+                }
+                for (let c = 0; c < this.GRID_SIZE; c++) {
+                    let full = true;
+                    for (let r = 0; r < this.GRID_SIZE; r++) {
+                        if (tempGrid[r][c] === null) { full = false; break; }
+                    }
+                    if (full) cols.push(c);
+                }
+                this.previewClearRows = rows;
+                this.previewClearCols = cols;
+            }
+
+            handlePointerUp() {
+                if (!this.draggingPiece) return;
+                if (this.hoverGridPos) {
+                    this.placePiece(this.draggingPiece, this.hoverGridPos.row, this.hoverGridPos.col);
+                } else {
+                    this.audio.playReturn();
+                }
+                this.cancelDrag();
+            }
+
+            cancelDrag() {
+                this.draggingPiece = null;
+                this.hoverGridPos = null;
+                this.previewClearRows = [];
+                this.previewClearCols = [];
+            }
+
+            canPlaceMatrix(matrix, startRow, startCol) {
+                const rows = matrix.length;
+                const cols = matrix[0].length;
+                if (startRow < 0 || startCol < 0 || startRow + rows > this.GRID_SIZE || startCol + cols > this.GRID_SIZE) {
+                    return false;
+                }
+                for (let r = 0; r < rows; r++) {
+                    for (let c = 0; c < cols; c++) {
+                        if (matrix[r][c] && this.grid[startRow + r][startCol + c] !== null) return false;
+                    }
+                }
+                return true;
+            }
+
+            placePiece(piece, startRow, startCol) {
+                let blocksPlaced = 0;
+                for (let r = 0; r < piece.rows; r++) {
+                    for (let c = 0; c < piece.cols; c++) {
+                        if (piece.matrix[r][c]) {
+                            const gr = startRow + r;
+                            const gc = startCol + c;
+                            this.grid[gr][gc] = { ...piece.theme, colorIdx: piece.colorIdx };
+                            this.placedPulseCells.push({ row: gr, col: gc, progress: 0 });
+                            blocksPlaced++;
+                        }
+                    }
+                }
+
+                this.tray[piece.index] = null;
+                this.audio.playDrop();
+                this.addScore(blocksPlaced * 10);
+
+                const fullRows = [];
+                const fullCols = [];
+                for (let r = 0; r < this.GRID_SIZE; r++) {
+                    if (this.grid[r].every(cell => cell !== null)) fullRows.push(r);
+                }
+                for (let c = 0; c < this.GRID_SIZE; c++) {
+                    let colFull = true;
+                    for (let r = 0; r < this.GRID_SIZE; r++) {
+                        if (this.grid[r][c] === null) { colFull = false; break; }
+                    }
+                    if (colFull) fullCols.push(c);
+                }
+
+                const totalLinesCleared = fullRows.length + fullCols.length;
+                if (totalLinesCleared > 0) {
+                    this.streak++;
+                    this.movesWithoutClear = 0;
+                    this.stats.linesCleared += totalLinesCleared;
+                    if (this.streak > this.stats.maxCombo) {
+                        this.stats.maxCombo = this.streak;
+                    }
+                    this.saveStats();
+                    this.clearLines(fullRows, fullCols, totalLinesCleared);
+                } else {
+                    this.movesWithoutClear++;
+                    if (this.movesWithoutClear >= 3 && this.streak > 0) {
+                        this.streak = 0;
+                    }
+                }
+
+                this.updateStreakUI();
+
+                if (this.tray.every(p => p === null)) {
+                    setTimeout(() => {
+                        if (!this.isGameOver) this.spawnTrayPieces(true);
+                    }, 180);
+                } else {
+                    this.evaluatePlayability();
+                }
+            }
+
+            clearLines(rows, cols, totalLines) {
+                const cellsToClear = new Map();
+                rows.forEach(r => {
+                    for (let c = 0; c < this.GRID_SIZE; c++) cellsToClear.set(`${r},${c}`, { r, c, theme: this.grid[r][c] });
+                });
+                cols.forEach(c => {
+                    for (let r = 0; r < this.GRID_SIZE; r++) cellsToClear.set(`${r},${c}`, { r, c, theme: this.grid[r][c] });
+                });
+
+                let sumX = 0, sumY = 0;
+                cellsToClear.forEach(({ r, c, theme }) => {
+                    this.grid[r][c] = null;
+                    const pos = this.getCellCenter(r, c);
+                    sumX += pos.x;
+                    sumY += pos.y;
+
+                    const fallbackTheme = this.activeTheme.blocks[0];
+                    this.clearingCells.push({ x: pos.x, y: pos.y, theme: theme || fallbackTheme, progress: 0 });
+                    this.spawnCellParticles(pos.x, pos.y, theme || fallbackTheme);
+                });
+
+                const lineBonus = totalLines * 100 * totalLines;
+                const streakBonus = this.streak > 1 ? (this.streak - 1) * 50 * totalLines : 0;
+                const earned = lineBonus + streakBonus;
+                this.addScore(earned);
+
+                this.audio.playClear(totalLines, this.streak);
+                if (this.prefs.shake && (totalLines >= 2 || this.streak >= 2)) {
+                    this.shakeTimer = 0.28;
+                    this.shakeIntensity = Math.min(4 + totalLines * 2.5, 12);
+                    if (navigator.vibrate) {
+                        try { navigator.vibrate(totalLines * 25); } catch (_) {}
+                    }
+                }
+
+                const avgX = sumX / cellsToClear.size;
+                const avgY = sumY / cellsToClear.size;
+
+                this.floatingTexts.push({ text: `+${earned}`, x: avgX, y: avgY, color: '#ffffff', scale: 1.15, alpha: 1, vy: -55 });
+
+                let praise = '';
+                if (totalLines >= 4) praise = this.t('praise4');
+                else if (totalLines === 3) praise = this.t('praise3');
+                else if (totalLines === 2) praise = this.t('praise2');
+
+                if (praise) {
+                    this.floatingTexts.push({ text: praise, x: this.layout.width / 2, y: avgY - 34, color: '#38bdf8', scale: 1.25, alpha: 1, vy: -42 });
+                }
+
+                if (this.streak >= 2) {
+                    this.floatingTexts.push({
+                        text: `${this.t('comboWord')} x${this.streak}!`,
+                        x: this.layout.width / 2,
+                        y: avgY + 32,
+                        color: '#fbbf24',
+                        scale: 1.15,
+                        alpha: 1,
+                        vy: -38
+                    });
+                }
+            }
+
+            addScore(points) {
+                this.score += points;
+                if (this.score > this.stats.bestScore) {
+                    this.stats.bestScore = this.score;
+                    this._recordBrokenThisRun = true;
+                    this.saveStats();
+                    document.getElementById('best-score-el').textContent = this.stats.bestScore;
+                }
+            }
+
+            updateStreakUI() {
+                const badge = document.getElementById('streak-badge');
+                if (this.streak >= 2) {
+                    document.getElementById('streak-count-el').textContent = `x${this.streak}`;
+                    badge.classList.add('active');
+                } else {
+                    badge.classList.remove('active');
+                }
+            }
+
+            getCellCenter(row, col) {
+                const step = this.layout.cellSize + this.layout.cellGap;
+                return {
+                    x: this.layout.boardX + this.layout.boardPadding + col * step + this.layout.cellSize / 2,
+                    y: this.layout.boardY + this.layout.boardPadding + row * step + this.layout.cellSize / 2
+                };
+            }
+
+            spawnCellParticles(x, y, theme) {
+                for (let i = 0; i < 8; i++) {
+                    const angle = (Math.PI * 2 * i) / 8 + (Math.random() - 0.5) * 0.5;
+                    const speed = 70 + Math.random() * 140;
+                    this.particles.push({
+                        x, y,
+                        vx: Math.cos(angle) * speed,
+                        vy: Math.sin(angle) * speed - 30,
+                        size: 4 + Math.random() * 5,
+                        color: Math.random() > 0.35 ? theme.main : theme.light,
+                        alpha: 1,
+                        life: 0.45 + Math.random() * 0.25
+                    });
+                }
+            }
+
+            // ==========================================
+            // 9. RENDER VE ANİMASYON DÖNGÜSÜ
+            // ==========================================
+            loop(now) {
+                const dt = Math.min((now - this.lastTime) / 1000, 0.05);
+                this.lastTime = now;
+                const timeSec = now / 1000;
+
+                // Tam ekran atmosfer (yıldızlar / kar taneleri) her ekranda akar
+                this.atmosphere.updateAndDraw(dt, timeSec);
+
+                if (this.isInGame && !this.isPaused) {
+                    this.update(dt);
+                    this.render();
+                }
+
+                requestAnimationFrame((t) => this.loop(t));
+            }
+
+            update(dt) {
+                if (this.displayedScore < this.score) {
+                    const diff = this.score - this.displayedScore;
+                    const step = Math.max(1, Math.ceil(diff * 12 * dt));
+                    this.displayedScore = Math.min(this.score, this.displayedScore + step);
+                    document.getElementById('current-score-el').textContent = this.displayedScore;
+                }
+
+                for (let i = 0; i < 3; i++) {
+                    const p = this.tray[i];
+                    if (p && p.scale < 1) p.scale = Math.min(1, p.scale + dt * 5.5);
+                }
+
+                for (let i = this.placedPulseCells.length - 1; i >= 0; i--) {
+                    this.placedPulseCells[i].progress += dt * 5;
+                    if (this.placedPulseCells[i].progress >= 1) this.placedPulseCells.splice(i, 1);
+                }
+
+                for (let i = this.clearingCells.length - 1; i >= 0; i--) {
+                    this.clearingCells[i].progress += dt * 4.2;
+                    if (this.clearingCells[i].progress >= 1) this.clearingCells.splice(i, 1);
+                }
+
+                for (let i = this.particles.length - 1; i >= 0; i--) {
+                    const pt = this.particles[i];
+                    pt.x += pt.vx * dt;
+                    pt.y += pt.vy * dt;
+                    pt.vy += 320 * dt;
+                    pt.life -= dt;
+                    pt.alpha = Math.max(0, pt.life * 1.8);
+                    if (pt.life <= 0) this.particles.splice(i, 1);
+                }
+
+                for (let i = this.floatingTexts.length - 1; i >= 0; i--) {
+                    const ft = this.floatingTexts[i];
+                    ft.y += ft.vy * dt;
+                    ft.vy *= 0.96;
+                    ft.alpha -= dt * 1.15;
+                    if (ft.alpha <= 0) this.floatingTexts.splice(i, 1);
+                }
+
+                if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
+            }
+
+            render() {
+                const ctx = this.ctx;
+                ctx.clearRect(0, 0, this.layout.width, this.layout.height);
+                ctx.save();
+
+                if (this.shakeTimer > 0) {
+                    const mag = this.shakeIntensity * (this.shakeTimer / 0.28);
+                    ctx.translate((Math.random() - 0.5) * 2 * mag, (Math.random() - 0.5) * 2 * mag);
+                }
+
+                this.drawBoard(ctx);
+                this.drawClearingEffects(ctx);
+                this.drawTray(ctx);
+                this.drawDraggingPiece(ctx);
+                this.drawParticles(ctx);
+                this.drawFloatingTexts(ctx);
+
+                ctx.restore();
+            }
+
+            drawBoard(ctx) {
+                const { boardX, boardY, boardSize, boardPadding, cellSize, cellGap } = this.layout;
+
+                ctx.save();
+                ctx.fillStyle = this.activeTheme.boardBg;
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+                ctx.shadowBlur = 22;
+                ctx.shadowOffsetY = 8;
+                this.roundRect(ctx, boardX, boardY, boardSize, boardSize, 20);
+                ctx.fill();
+                ctx.strokeStyle = this.activeTheme.blockStyle === 'frosted'
+                    ? 'rgba(186, 230, 253, 0.18)'
+                    : 'rgba(255, 255, 255, 0.08)';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+                ctx.restore();
+
+                const step = cellSize + cellGap;
+                const startX = boardX + boardPadding;
+                const startY = boardY + boardPadding;
+                const cornerRadius = Math.max(5, cellSize * 0.18);
+
+                for (let r = 0; r < this.GRID_SIZE; r++) {
+                    for (let c = 0; c < this.GRID_SIZE; c++) {
+                        const x = startX + c * step;
+                        const y = startY + r * step;
+
+                        ctx.fillStyle = this.activeTheme.cellBg;
+                        this.roundRect(ctx, x, y, cellSize, cellSize, cornerRadius);
+                        ctx.fill();
+
+                        const isPreviewClear = this.previewClearRows.includes(r) || this.previewClearCols.includes(c);
+                        const cellTheme = this.grid[r][c];
+
+                        if (cellTheme) {
+                            let pulseScale = 1;
+                            const pulse = this.placedPulseCells.find(p => p.row === r && p.col === c);
+                            if (pulse) pulseScale = 1 + Math.sin(pulse.progress * Math.PI) * 0.12;
+
+                            this.drawThemedBlock(ctx, x, y, cellSize, cellTheme, 1, pulseScale);
+
+                            if (isPreviewClear && this.draggingPiece) {
+                                ctx.save();
+                                ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+                                this.roundRect(ctx, x, y, cellSize, cellSize, cornerRadius);
+                                ctx.fill();
+                                ctx.strokeStyle = this.draggingPiece.theme.light;
+                                ctx.lineWidth = 2.5;
+                                ctx.stroke();
+                                ctx.restore();
+                            }
+                        } else if (isPreviewClear && this.draggingPiece) {
+                            ctx.save();
+                            ctx.fillStyle = this.draggingPiece.theme.glow;
+                            this.roundRect(ctx, x, y, cellSize, cellSize, cornerRadius);
+                            ctx.fill();
+                            ctx.restore();
+                        }
+                    }
+                }
+
+                if (this.draggingPiece && this.hoverGridPos) {
+                    const { row, col } = this.hoverGridPos;
+                    const piece = this.draggingPiece;
+                    for (let r = 0; r < piece.rows; r++) {
+                        for (let c = 0; c < piece.cols; c++) {
+                            if (piece.matrix[r][c]) {
+                                const gx = startX + (col + c) * step;
+                                const gy = startY + (row + r) * step;
+                                this.drawThemedBlock(ctx, gx, gy, cellSize, piece.theme, 0.42, 1);
+                            }
+                        }
+                    }
+                }
+            }
+
+            /**
+             * Temaya göre özelleştirilmiş blok çizimi:
+             * - 'glow': Derin Uzay için karanlıkta hafif neon ışıldayan kozmik taşlar
+             * - 'frosted': Kış Ambiyansı için donuk buz tabakalı ve kristal çatlaklı taşlar
+             * - 'glossy': Klasik parlak taşlar
+             */
+            drawThemedBlock(ctx, x, y, size, theme, alpha = 1, scale = 1) {
+                ctx.save();
+                ctx.globalAlpha = alpha;
+                if (scale !== 1) {
+                    const cx = x + size / 2;
+                    const cy = y + size / 2;
+                    ctx.translate(cx, cy);
+                    ctx.scale(scale, scale);
+                    ctx.translate(-cx, -cy);
+                }
+
+                const style = this.activeTheme.blockStyle;
+                const radius = Math.max(5, size * 0.18);
+                const bevel = Math.max(3, size * 0.11);
+
+                // 1. DERİN UZAY: Hafif Dış Neon Işıltısı
+                if (style === 'glow' && alpha > 0.6) {
+                    ctx.save();
+                    ctx.shadowColor = theme.main;
+                    ctx.shadowBlur = Math.max(6, size * 0.28);
+                    ctx.fillStyle = theme.main;
+                    this.roundRect(ctx, x + 2, y + 2, size - 4, size - 4, radius);
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Alt derinlik gövdesi
+                ctx.fillStyle = theme.dark;
+                this.roundRect(ctx, x, y, size, size, radius);
+                ctx.fill();
+
+                // Ana gövde gradyanı
+                const grad = ctx.createLinearGradient(x, y, x, y + size);
+                if (style === 'frosted') {
+                    grad.addColorStop(0, '#ffffff');
+                    grad.addColorStop(0.25, theme.light);
+                    grad.addColorStop(0.75, theme.main);
+                    grad.addColorStop(1, theme.dark);
+                } else {
+                    grad.addColorStop(0, theme.light);
+                    grad.addColorStop(0.24, theme.main);
+                    grad.addColorStop(0.85, theme.main);
+                    grad.addColorStop(1, theme.dark);
+                }
+
+                ctx.fillStyle = grad;
+                this.roundRect(ctx, x + 1, y + 1, size - 2, size - 3, Math.max(4, radius - 1));
+                ctx.fill();
+
+                // 2. KIŞ AMBİYANSI: Donuk Buz Dokusu & Kristal Yansımalar
+                if (style === 'frosted') {
+                    // Buzlu yarı saydam iç katman
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
+                    this.roundRect(ctx, x + bevel, y + bevel, size - bevel * 2, size - bevel * 2, Math.max(3, radius - 3));
+                    ctx.fill();
+
+                    // Buz kristali parlama çizgileri
+                    ctx.save();
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+                    ctx.lineWidth = Math.max(1, size * 0.035);
+                    ctx.lineCap = 'round';
+                    ctx.beginPath();
+                    ctx.moveTo(x + size * 0.22, y + size * 0.72);
+                    ctx.lineTo(x + size * 0.52, y + size * 0.24);
+                    ctx.moveTo(x + size * 0.46, y + size * 0.76);
+                    ctx.lineTo(x + size * 0.74, y + size * 0.34);
+                    ctx.stroke();
+
+                    // Soğuk buz çerçevesi
+                    ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+                    ctx.lineWidth = 1.2;
+                    this.roundRect(ctx, x + 1.2, y + 1.2, size - 2.4, size - 2.4, radius);
+                    ctx.stroke();
+                    ctx.restore();
+                } else {
+                    // İç yüzey parlaması
+                    ctx.fillStyle = style === 'glow' ? 'rgba(255, 255, 255, 0.22)' : 'rgba(255, 255, 255, 0.16)';
+                    this.roundRect(ctx, x + bevel, y + bevel, size - bevel * 2, size - bevel * 2.2, Math.max(3, radius - 3));
+                    ctx.fill();
+
+                    // Üst ışık şeridi
+                    ctx.fillStyle = style === 'glow' ? 'rgba(255, 255, 255, 0.52)' : 'rgba(255, 255, 255, 0.38)';
+                    this.roundRect(ctx, x + bevel + 1, y + 2.5, size - (bevel + 1) * 2, Math.max(2, size * 0.08), 2);
+                    ctx.fill();
+
+                    // Derin uzay için ince neon kenar çizgisi
+                    if (style === 'glow') {
+                        ctx.strokeStyle = theme.light;
+                        ctx.globalAlpha = alpha * 0.45;
+                        ctx.lineWidth = 1;
+                        this.roundRect(ctx, x + 1, y + 1, size - 2, size - 2, radius);
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.restore();
+            }
+
+            drawTray(ctx) {
+                const cell = this.layout.trayCellSize;
+                const gap = Math.max(2.5, cell * 0.12);
+                const step = cell + gap;
+
+                for (let i = 0; i < 3; i++) {
+                    const piece = this.tray[i];
+                    if (!piece || piece === this.draggingPiece) continue;
+
+                    const totalW = piece.cols * step - gap;
+                    const totalH = piece.rows * step - gap;
+
+                    ctx.save();
+                    ctx.translate(piece.homeX, piece.homeY);
+                    ctx.scale(piece.scale, piece.scale);
+
+                    const startX = -totalW / 2;
+                    const startY = -totalH / 2;
+                    const alpha = piece.canFit ? 1 : 0.35;
+
+                    for (let r = 0; r < piece.rows; r++) {
+                        for (let c = 0; c < piece.cols; c++) {
+                            if (piece.matrix[r][c]) {
+                                this.drawThemedBlock(ctx, startX + c * step, startY + r * step, cell, piece.theme, alpha, 1);
+                            }
+                        }
+                    }
+                    ctx.restore();
+                }
+            }
+
+            drawDraggingPiece(ctx) {
+                if (!this.draggingPiece) return;
+                const piece = this.draggingPiece;
+                const cell = this.layout.cellSize;
+                const gap = this.layout.cellGap;
+                const step = cell + gap;
+
+                const totalW = piece.cols * step - gap;
+                const totalH = piece.rows * step - gap;
+                const startX = this.dragPos.x - totalW / 2;
+                const startY = this.dragPos.y - totalH / 2;
+
+                ctx.save();
+                ctx.shadowColor = 'rgba(0, 0, 0, 0.55)';
+                ctx.shadowBlur = 18;
+                ctx.shadowOffsetY = 12;
+
+                for (let r = 0; r < piece.rows; r++) {
+                    for (let c = 0; c < piece.cols; c++) {
+                        if (piece.matrix[r][c]) {
+                            this.drawThemedBlock(ctx, startX + c * step, startY + r * step, cell, piece.theme, 0.96, 1.03);
+                        }
+                    }
+                }
+                ctx.restore();
+            }
+
+            drawClearingEffects(ctx) {
+                const size = this.layout.cellSize;
+                for (const item of this.clearingCells) {
+                    const t = item.progress;
+                    const scale = Math.max(0, 1 - t);
+                    const alpha = Math.max(0, 1 - t * 0.9);
+                    const x = item.x - size / 2;
+                    const y = item.y - size / 2;
+
+                    this.drawThemedBlock(ctx, x, y, size, item.theme, alpha, scale);
+
+                    if (t < 0.45) {
+                        ctx.save();
+                        ctx.globalAlpha = (0.45 - t) * 1.6;
+                        ctx.fillStyle = '#ffffff';
+                        this.roundRect(ctx, x, y, size, size, 8);
+                        ctx.fill();
+                        ctx.restore();
+                    }
+                }
+            }
+
+            drawParticles(ctx) {
+                for (const pt of this.particles) {
+                    ctx.save();
+                    ctx.globalAlpha = pt.alpha;
+                    ctx.fillStyle = pt.color;
+                    this.roundRect(ctx, pt.x - pt.size / 2, pt.y - pt.size / 2, pt.size, pt.size, 3);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            }
+
+            drawFloatingTexts(ctx) {
+                for (const ft of this.floatingTexts) {
+                    ctx.save();
+                    ctx.globalAlpha = Math.max(0, ft.alpha);
+                    ctx.font = `700 ${Math.round(24 * ft.scale)}px 'Fredoka', 'Cairo', sans-serif`;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+
+                    ctx.lineWidth = 5;
+                    ctx.strokeStyle = 'rgba(7, 11, 22, 0.88)';
+                    ctx.strokeText(ft.text, ft.x, ft.y);
+
+                    ctx.fillStyle = ft.color;
+                    ctx.fillText(ft.text, ft.x, ft.y);
+                    ctx.restore();
+                }
+            }
+
+            roundRect(ctx, x, y, width, height, radius) {
+                const r = Math.min(radius, width / 2, height / 2);
+                ctx.beginPath();
+                ctx.moveTo(x + r, y);
+                ctx.arcTo(x + width, y, x + width, y + height, r);
+                ctx.arcTo(x + width, y + height, x, y + height, r);
+                ctx.arcTo(x, y + height, x, y, r);
+                ctx.arcTo(x, y, x + width, y, r);
+                ctx.closePath();
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            window.app = new BlockBlastApp();
+        });
+    </script>
+</body>
+</html>
